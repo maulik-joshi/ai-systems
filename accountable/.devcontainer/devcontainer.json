@@ -2,7 +2,7 @@
   "name": "AI SDLC",
   "dockerComposeFile": "docker-compose.yml",
   "service": "dev",
-  "workspaceFolder": "/workspace/ai-systems/ai-sdlc",
+  "workspaceFolder": "/workspace/ai-systems/accountable",
   "features": {
     "ghcr.io/devcontainers/features/node:2": {
       "version": "lts"
