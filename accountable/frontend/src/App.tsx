@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { CartesianGrid, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { api } from "./api/client";
 import { formatDate, formatUsd, isLate } from "./lib/format";
 import type { Activity, ActivityInput, Contact, DashboardData, Deal, DealStage, Organization, PipelineData } from "./api/types";
@@ -17,11 +17,12 @@ function Shell(){
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">a</span>Accountable</div>
       <nav className="nav" aria-label="Main navigation">
-        <Link to="/dashboard">Dashboard</Link>
-        <Link to="/organizations">Organizations</Link>
-        <Link to="/contacts">Contacts</Link>
-        <Link to="/deals">Deals</Link>
-        <Link to="/pipeline">Pipeline</Link>
+        <p className="nav-label">WORKSPACE</p>
+        <NavLink end to="/dashboard">Dashboard</NavLink>
+        <NavLink to="/organizations">Organizations</NavLink>
+        <NavLink to="/contacts">Contacts</NavLink>
+        <NavLink to="/deals">Deals</NavLink>
+        <NavLink to="/pipeline">Pipeline</NavLink>
       </nav>
       <div className="side-note"><strong>One good next step</strong>Keep the forecast honest. Move a deal when the conversation changes.</div>
     </aside>
@@ -60,26 +61,31 @@ export function Dashboard(){
   if(error)return <div className="feedback error">{error}</div>;
   if(!data)return <div className="feedback">Dashboard is unavailable</div>;
   const s=data.summary;
-  const chart=data.months.map((m:any)=>({month:m.month.slice(5),revenue:m.revenue_cents/100,deals:m.deals}));
+  const chart=data.months.map((m)=>({month:new Date(m.month).toLocaleDateString("en-US",{month:"short",timeZone:"UTC"}),revenue:m.revenue_cents/100,deals:m.deals}));
   const stages=data.pipeline;
+  const openDealCount=(["New","Qualified","Proposal","Negotiation"] as DealStage[]).reduce((count,stage)=>count+stages[stage].count,0);
+  const monthRange=chart.length?`${chart[0].month} to ${chart[chart.length-1].month}`:"";
   return <>
-    <PageHead title="Sales overview" subtitle={new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} action={<Link className="primary" to="/pipeline">View pipeline</Link>} />
+    <PageHead title="Sales overview" subtitle={new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} action={<><span className="period">Last 12 months</span><Link className="primary" to="/deals?stage=New">+ New deal</Link></>} />
     <div className="metrics">
       <Metric label="Revenue won" value={money(s.won_revenue_cents)} note={`${s.won_count} deals closed`} />
-      <Metric label="Open pipeline" value={money(s.open_gross_cents)} note="Open deals" />
-      <Metric label="Expected revenue" value={money(s.open_expected_cents)} note="Value weighted by stage" dark />
+      <Metric label="Open pipeline" value={money(s.open_gross_cents)} note={`${openDealCount} active deals`} />
+      <Metric label="Expected revenue" value={money(s.open_expected_cents)} note="Value weighted by deal stage" dark />
       <Metric label="Follow-ups due" value={String(data.followups.length).padStart(2,"0")} note={`${data.followups.filter((x:any)=>x.overdue).length} overdue`} />
     </div>
     <div className="dashboard-grid">
       <div className="left-stack">
         <section className="panel">
-          <div className="panel-head"><div><h2>Revenue won</h2><span className="sub">Monthly results</span></div></div>
-          {data.months.every((m:any)=>m.revenue_cents===0&&m.deals===0)?<div className="empty-chart">No won revenue in this period</div>:<div style={{height:210}}><ResponsiveContainer><LineChart data={chart} aria-label="Monthly revenue and deals won"><XAxis dataKey="month"/><YAxis yAxisId="money" tickFormatter={(value)=>money(value*100)}/><YAxis yAxisId="count" orientation="right" allowDecimals={false}/><Tooltip formatter={(value,name)=>name==="revenue"?money(Number(value)*100):value}/><Line yAxisId="money" type="monotone" dataKey="revenue" name="Revenue won" stroke="#05694f" strokeWidth={3}/><Line yAxisId="count" type="monotone" dataKey="deals" name="Deals won" stroke="#118ab2" strokeWidth={2}/></LineChart></ResponsiveContainer></div>}
+          <div className="panel-head">
+            <div><h2>Revenue won</h2><span className="sub">Monthly results{monthRange?`, ${monthRange}`:""}</span></div>
+            <div className="chart-key"><span className="key"><i className="dot"/>Revenue</span><span className="key"><i className="dot blue"/>Deals won</span></div>
+          </div>
+          {data.months.every((m)=>m.revenue_cents===0&&m.deals===0)?<div className="empty-chart">No won revenue in this period</div>:<div style={{height:210}}><ResponsiveContainer><LineChart data={chart} margin={{top:8,right:8,bottom:0,left:8}} aria-label="Monthly revenue and deals won"><CartesianGrid stroke="#e8eef0" vertical={false}/><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fontSize:10,fill:"#687d84"}}/><YAxis yAxisId="money" width={48} tickFormatter={(value)=>value===0?"$0":`$${Math.round(Number(value)/1000)}k`} axisLine={false} tickLine={false} tick={{fontSize:10,fill:"#687d84"}}/><YAxis yAxisId="count" orientation="right" width={32} allowDecimals={false} axisLine={false} tickLine={false} tick={{fontSize:10,fill:"#687d84"}}/><Tooltip formatter={(value,name)=>name==="Revenue won"?money(Number(value)*100):value}/><Line yAxisId="money" type="monotone" dataKey="revenue" name="Revenue won" stroke="#05694f" strokeWidth={3} dot={{r:3}}/><Line yAxisId="count" type="monotone" dataKey="deals" name="Deals won" stroke="#118ab2" strokeWidth={2} strokeDasharray="5 5" dot={false}/></LineChart></ResponsiveContainer></div>}
         </section>
         <section className="panel">
           <div className="panel-head"><div><h2>Sales funnel</h2><span className="sub">Gross value narrows from New to Won</span></div></div>
           <div className="funnel-chart">
-            {(["New","Qualified","Proposal","Negotiation","Won"] as DealStage[]).map((name,i)=><div className={`funnel-stage ${name.toLowerCase()}`} key={name} style={{width:`${100-i*17}%`}}><span>{name}</span><strong>{money(stages[name].gross_cents)}</strong></div>)}
+            {(["New","Qualified","Proposal","Negotiation","Won"] as DealStage[]).map((name)=><div className={`funnel-stage ${name.toLowerCase()}`} key={name}><span>{name}</span><strong>{money(stages[name].gross_cents)}</strong></div>)}
           </div>
           <div className="lost-outcome"><span>Lost outcome · gross value</span><strong>{money(data.lost_gross_cents)}</strong></div>
         </section>

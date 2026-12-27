@@ -21,6 +21,17 @@ test("dashboard starts with sample totals and charts",async({page})=>{
   expect(pageErrors).toEqual([]);
 });
 
+test("dashboard navigation follows the Forecast Desk and opens a new deal",async({page})=>{
+  await page.goto("/dashboard");
+  await expect(page.getByText("WORKSPACE")).toBeVisible();
+  await expect(page.getByRole("link",{name:"Dashboard"})).toHaveAttribute("aria-current","page");
+  await expect(page.getByText("Last 12 months")).toBeVisible();
+  await expect(page.getByRole("link",{name:"+ New deal"})).toHaveAttribute("href","/deals?stage=New");
+  await expect(page.getByText(/^Monthly results, [A-Z][a-z]{2} to [A-Z][a-z]{2}$/)).toBeVisible();
+  await page.getByRole("link",{name:"+ New deal"}).click();
+  await expect(page.getByRole("heading",{name:"New deal"})).toBeVisible();
+});
+
 test("winning a deal updates expected and historical values from its win snapshot",async({page})=>{
   await page.goto("/pipeline");
   const before=await page.getByText("$2,300,000").first().textContent();

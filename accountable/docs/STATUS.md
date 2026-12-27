@@ -24,3 +24,5 @@
 - Bundled the SIL OFL brand fonts locally and documented SQLite backup and recovery steps in `docs/RECOVERY.md`.
 - Verified on Windows: 31 backend tests, 10 Vitest tests and 14 Playwright tests pass; macOS/Linux, offline provisioning and manual visual acceptance remain unverified.
 - Future implementation remains: API route/service/query modules and frontend feature components are still concentrated in `backend/main.py` and `frontend/src/App.tsx`; schema migration tests cover legacy adoption, not an upgrade from a prior Alembic revision.
+- Added the required pre-handoff check to `AGENTS.md`: run `npm test` for backend, frontend and browser suites, fix failures and require a passing result.
+- Matched the dashboard to Forecast Desk with active workspace navigation, a working new-deal action, readable chart labels and legend, a tapered funnel, and aligned follow-up controls; fixed Windows dev-server launching and its missing-favicon request.
