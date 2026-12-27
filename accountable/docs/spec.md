@@ -1,0 +1,205 @@
+# Accountable MVP spec
+
+## Concerns
+
+No unresolved product concerns are known. The design below treats contact status and deal stage as independent, makes Won and Lost terminal, filters records linked to deleted organizations or contacts out of backend responses, and requires every deal to have a primary contact.
+
+## Product scope
+
+Accountable is a local, single-user sales CRM MVP. The main user is one salesperson managing organizations, contacts, deals, activities and follow-ups. The pipeline is the primary workspace; the dashboard is the landing page. Sign-in, collaboration, integrations, custom stages, mobile layouts and non-USD currencies are out of scope.
+
+The app runs in Chrome and Edge without an internet connection after setup. Use the stack in `docs/TECH_STACK.md`: React, TypeScript and Vite in `frontend/`; FastAPI and Python in `backend/`; a local SQLite database accessed through SQLAlchemy Core. The frontend communicates with the backend through a JSON API.
+
+## Information architecture and visual design
+
+### App shell
+
+- Land on the Dashboard after startup.
+- Provide persistent navigation to Dashboard, Organizations, Contacts, Deals and Pipeline.
+- Use clear page titles, concise action labels, and an obvious primary action for adding a record.
+- On desktop, keep navigation and content within a restrained, consistent layout. Do not design a phone layout for this MVP.
+- Use Instrument Sans for headings and body text, Instrument Serif sparingly for an accent, and JetBrains Mono for numbers and identifiers.
+
+### Brand system
+
+- Use a light page background (`#F0F4F5`) with white, rounded panels and cards; avoid panel outlines and one-edge borders.
+- Use Midnight (`#073B4C`) for text on light surfaces. Use Sea Green (`#06D6A0`) for primary actions, Marigold (`#FFC145`) and Coral (`#F78C6B`) as supporting accents. Darken bright accent colors where needed for readable small text.
+- Use Cerulean (`#118AB2`, white text) for information and Raspberry (`#EF476F`, white text) for alerts. Use the brand colors consistently across charts and pipeline stages; never use color alone to communicate meaning.
+- Keep gradients rare. Format every monetary amount with its USD currency symbol.
+- Keep interface copy plain and businesslike, with short labels and no exclamation marks.
+
+### Dashboard
+
+Show sales performance for the most recent 12 months, grouped by calendar month, plus current work and follow-ups:
+
+- Summary values for deals won, revenue won, total open pipeline value and expected revenue.
+- A line chart of monthly won revenue and deals won. Revenue uses the amount captured when a deal entered Won.
+- A bar-chart funnel of gross value for deals currently in each stage, excluding records hidden by soft deletion. Do not probability-weight these bars.
+- Show probability-weighted expected revenue separately as a dashboard summary and in the open-stage pipeline totals. This lets the gross-value funnel be compared with the open-pipeline total without conflating it with forecast revenue.
+- A compact pipeline visualization showing stage order, deal counts and gross value, with stage probability available in the stage summary.
+- Recent activity, including automatic deal-stage changes, and follow-ups grouped as upcoming or overdue. Marking a follow-up done removes it from active tasks while retaining its completion history.
+- Provide useful empty states when a chart, activity list or task list has no data.
+
+The weighted expected revenue for an open deal is `deal value * probability / 100`. Won and Lost deals are excluded from open-pipeline and expected-revenue totals, but remain available in historical reporting unless hidden because of soft deletion of the deal or a linked organization/contact.
+
+### Organizations, Contacts and Deals
+
+- Each section has a searchable, sortable table, an add action, and row actions to view/edit/delete.
+- Contact lists can be filtered by contact status: Lead, Qualified or Customer.
+- Deal rows show stage, organization, primary contact, value, probability and expected or actual close date. Late open deals are visually distinct.
+- Organization detail pages show linked contacts and deals. Contact detail pages show the organization and a newest-first timeline. Deal detail pages show its fields and a newest-first timeline.
+- Add and edit forms use visible labels, field-level validation and clear save/cancel actions. Confirm destructive actions before applying them.
+- Before deletion, explain what happens to linked records. Organizations, contacts and deals are soft-deleted: retain them and their relationships in storage without cascading deletion. Hide a soft-deleted organization/contact and all records linked through it from the UI and from every backend response or aggregate, including lists, search, detail pages, pipeline, dashboard and timelines. Hide activities linked to any hidden contact or deal. Direct requests to read or mutate hidden records return not found; do not rely on frontend-only filtering.
+
+### Pipeline
+
+- Show six columns in this fixed order: New, Qualified, Proposal, Negotiation, Won, Lost.
+- Show each deal as a card with its name, organization, value, probability and close date. Make overdue open deals stand out.
+- Show total value and expected revenue for open deals on the board and for each open stage. Closed stages show their deal count and value but do not contribute to open totals.
+- Allow a deal to be dragged between columns to change stage and dragged within a column to change its manual priority. Dropping anywhere in a column inserts it at the chosen position. Persist order after refresh.
+- A stage change is recorded automatically in the deal timeline and Dashboard recent activity. Changing stage applies that stage's default probability; reordering within the same stage does not.
+- Allow a deal to be added directly to a chosen column, initialized at that stage and its default probability.
+- Won and Lost are terminal: cards in either column cannot move to another stage, though their order within that closed column may be changed.
+- Provide a keyboard-accessible alternative for changing a deal's stage and priority. Keep stage names visible so color is not the only cue.
+
+## Functional requirements
+
+### Organizations
+
+An organization has a name, website, industry and notes. It can have multiple contacts and deals. Name is required; other fields may be blank. Search and sorting operate on visible records. Soft deletion preserves the organization, linked records and history in storage, but hides them from UI and backend responses.
+
+### Contacts
+
+A contact has a name, email, phone, job title, organization and status (`lead`, `qualified` or `customer`). A contact is the lead; there is no separate Lead record or list. Contact status is independent of deal stage and does not set a deal's probability; "Qualified" as a contact status and "Qualified" as a deal stage are separate concepts. Contacts can be searched, sorted, filtered by status, edited and soft-deleted. Soft-deleting a contact also hides its linked deals and activities from UI and backend responses, without deleting them from storage.
+
+### Deals and probability
+
+A deal has a name, organization, required primary contact, stage, USD value, probability of close and expected or actual close date. The primary contact must belong to the deal's organization. Deal stages and default probabilities are:
+
+| Deal stage | Default probability |
+| --- | ---: |
+| New | 10% |
+| Qualified | 25% |
+| Proposal | 50% |
+| Negotiation | 75% |
+| Won | 100% |
+| Lost | 0% |
+
+- Creating a deal in a stage initializes its probability to that stage's default.
+- Moving a deal to a different stage replaces its probability with the new stage's default, including after a manual probability edit.
+- Probability can be edited by hand from 0% to 100%. The manual value remains until the deal changes stage.
+- Value must be non-negative. Store and calculate USD amounts without floating-point rounding errors.
+- An open deal past its expected close date is late. Won and Lost are terminal closed stages and cannot be reopened or changed into one another.
+- When a deal enters Won or Lost, record its actual close date. When it enters Won, retain the value and date from that transition for historical revenue, even if the deal's current value later changes. Record every stage change, including its previous and new stage and timestamp.
+- Stage changes and value/probability updates must be persisted and reflected immediately in the pipeline, tables and dashboard.
+
+### Activities and follow-ups
+
+An activity is a note, call or email related to a contact, a deal, or both. It has a description, an event or scheduled date/time, and optionally a follow-up date and completion state. Require at least one related contact or deal.
+
+- Show activities newest first in relevant timelines. An activity related to both a contact and a deal appears in both timelines.
+- Support past events and future scheduled events. Follow-ups appear on the Dashboard until marked done; overdue follow-ups are distinguished from upcoming ones.
+- Marking a follow-up done records its completion time. Activity records can be edited and deleted, with confirmation before deletion.
+- Automatically create a timeline/recent-activity entry for every deal-stage change; users do not have to log it themselves.
+
+### Data lifecycle and sample data
+
+- Persist all changes across browser refreshes and application restarts.
+- Seed realistic sample organizations, contacts at every status, deals at every stage (including historical wins/losses, future closes and late deals) and activities with upcoming and overdue follow-ups.
+- The documented seed command resets the local database to the sample data.
+- Support approximately 50 organizations, 100 contacts and 50 deals, plus an effectively unbounded number of activities for the local SQLite database.
+
+## Architecture
+
+### Selected stack and runtime
+
+- **Frontend:** React and TypeScript, built and served by Vite from `frontend/`. Use typed feature modules and a shared JSON API client; the browser never connects directly to SQLite.
+- **Backend:** Python 3.12, FastAPI and request/response validation models in `backend/`. The backend owns CRM rules, visibility filtering, dashboard calculations and all database access.
+- **Database:** local SQLite, accessed through SQLAlchemy Core. Keep queries parameterized through SQLAlchemy Core rather than raw SQL. Persist the database on disk so changes survive refreshes and restarts.
+- **Workspace and commands:** Node.js 24 or later (Node.js 26 LTS per `docs/TECH_STACK.md`), npm workspaces and uv for Python dependencies. `npm run dev` starts frontend and backend together, `npm test` runs all tests, and `npm run seed` resets the database to sample data.
+- **Runtime:** local single-user use in Chrome and Edge; no network service, sign-in or external API is required. Keep the implementation compatible with the documented Mac, Linux and Windows startup command.
+
+This separates the data-heavy interface from the local service while keeping deployment and data storage simple for an offline, single-user MVP. Choose mature libraries for tables, charts and drag-and-drop rather than implementing those complex controls from scratch; keep the library choices consistent with the stack and accessible interaction requirements.
+
+### UI modules
+
+Organize the frontend by shared application infrastructure and product feature:
+
+- **App shell and routing:** persistent navigation, page titles, shared loading/error states, and routes for Dashboard, each record list and record detail, and Pipeline.
+- **Shared UI:** searchable/sortable tables, labeled form controls, validation messages, confirmation dialogs, status and stage labels, money/date formatting, empty states and accessible buttons/menus.
+- **API client and types:** typed request/response contracts, query serialization, and common error handling. Feature screens call the API client rather than making ad hoc requests.
+- **Dashboard feature:** summary metrics, monthly line chart, gross-value stage funnel, pipeline summary, recent activity and follow-up lists.
+- **Organizations feature:** organization table, create/edit form, detail view, and linked contacts/deals.
+- **Contacts feature:** status-filtered table, create/edit form, detail view and timeline.
+- **Deals feature:** table, create/edit form, detail view, probability and close-date fields.
+- **Pipeline feature:** fixed-order stage columns, deal cards, drag-and-drop placement, accessible stage/priority controls, and per-stage totals.
+- **Activities feature:** note/call/email editor, shared contact/deal timeline entries, follow-up completion and history.
+
+Keep feature screens thin: form and board actions submit to the backend, then render the returned persisted record or refreshed aggregate. Show API failures clearly and retain the user's entered values when a save fails; do not report success before persistence is confirmed.
+
+### Backend modules
+
+Separate HTTP transport from business rules and persistence:
+
+- **API routes:** FastAPI routers for dashboard, organizations, contacts, deals, pipeline placement and activities. Parse inputs, apply response schemas and map expected validation/not-found errors to clear HTTP responses.
+- **Services:** enforce lifecycle rules, validate organization/contact relationships, calculate dashboard aggregates, and coordinate multi-row transactions for stage changes, close snapshots and board ordering.
+- **Database access:** SQLAlchemy Core table definitions and query helpers. Centralize active-record visibility predicates so every endpoint and aggregate applies the same soft-delete filtering.
+- **Initialization and sample data:** create/upgrade the local schema and seed realistic data when needed. `npm run seed` deliberately resets it.
+- **Testing:** frontend unit tests with Vitest, backend unit tests with pytest, and end-to-end tests in `e2e/` with Playwright Test using installed Google Chrome, as specified in `docs/TECH_STACK.md`.
+
+### Data model and integrity
+
+Use relational tables with stable primary keys, foreign keys and created/updated timestamps. Store USD values as integer cents; store probability as a bounded whole percentage from 0 through 100. Store close and follow-up dates as ISO dates, and event/completion times as timezone-aware timestamps.
+
+- **`organizations`:** name, website, industry, notes and nullable `deleted_at`.
+- **`contacts`:** name, email, phone, job title, organization reference, status and nullable `deleted_at`.
+- **`deals`:** name, required organization and primary-contact references, stage, value in cents, probability, expected and actual close dates, immutable `won_value_cents` and `won_at` snapshots, position within its stage, and nullable `deleted_at`. Set the win snapshots once when a deal enters Won; validate that the primary contact belongs to the selected organization.
+- **`activities`:** note/call/email type, description, event or scheduled time, optional follow-up date and completion time, plus optional contact and deal references. Require at least one reference.
+- **`deal_stage_events`:** deal reference, prior stage, new stage and event timestamp. These immutable events provide the deal timeline; the deal's separate win snapshots preserve historical revenue if its current value is edited.
+
+Keep foreign-key relationships when records are soft-deleted; do not cascade-delete related rows. A deleted organization hides its contacts, deals and their activities from all normal UI and backend results. A deleted contact hides its linked deals and activities. A deleted deal hides its activities. Apply these rules in list, search, detail, pipeline, timeline and dashboard queries, not just in the frontend. Direct reads or mutations of hidden records return not found, and create/update requests that reference hidden records are rejected. The underlying rows remain stored.
+
+### JSON API
+
+Expose REST-style JSON endpoints under `/api`. Use explicit request and response models; return the persisted representation after a successful mutation. Use a consistent error shape with a readable message and field details for validation failures: return 404 for missing or hidden records, 422 for invalid fields or references, and 409 for an illegal transition from a closed stage.
+
+| Area | Endpoints and behavior |
+| --- | --- |
+| Dashboard | `GET /api/dashboard` returns 12-month wins/revenue, open-pipeline value and expected revenue, gross current-stage totals, recent activity and upcoming/overdue follow-ups. |
+| Organizations | `GET/POST /api/organizations`, `GET/PATCH/DELETE /api/organizations/{id}`; list supports search and stable sorting. `DELETE` sets `deleted_at` and hides dependent records. |
+| Contacts | `GET/POST /api/contacts`, `GET/PATCH/DELETE /api/contacts/{id}`; list supports search, status filter and stable sorting. `DELETE` sets `deleted_at` and hides linked deals and activities. |
+| Deals | `GET/POST /api/deals`, `GET/PATCH/DELETE /api/deals/{id}`; list supports search and stable sorting. `DELETE` soft-deletes and hides linked activities. Creating directly in Won or Lost initializes its actual close date; Won also captures the initial value and win time. |
+| Pipeline | `GET /api/pipeline` returns visible deals grouped in fixed stage order with counts, gross value and open-stage expected revenue. `PATCH /api/deals/{id}/stage` changes stage and target position atomically; `PATCH /api/deals/{id}/position` reorders within the same stage. |
+| Activities | `GET/POST /api/activities`, `GET/PATCH/DELETE /api/activities/{id}`, and `PATCH /api/activities/{id}/completion` manage visible activities and follow-up completion. Timelines combine activity rows with stage-change events. |
+
+Use pagination for unbounded activity/timeline results; apply search, status and sort filters in the backend, with a stable identifier as a final sort key. The generic deal update endpoint must not change stage or board position; those changes go through the dedicated pipeline operations. A request must not return an entity or aggregate that includes a soft-deleted record or a record hidden through its organization/contact relationship. Validate referenced IDs on writes, including that a deal's primary contact belongs to its organization.
+
+### Backend rules and stage-change transaction
+
+The backend is the source of truth for default probability, expected revenue, stage legality, board order, soft-delete visibility and historical revenue. The frontend may display calculated values, but must not be able to bypass these rules.
+
+For a valid move from an open deal to a different stage:
+
+1. Load the deal and its live organization/contact; return not found if any is hidden.
+2. Reject a transition if the current stage is Won or Lost. Won and Lost deals are terminal and cannot transition to another stage.
+3. In one database transaction, update the stage, assign the destination stage's default probability, and set the destination board position. For Won, set the actual close date, immutable `won_at` and `won_value_cents`; for Lost, set the actual close date. Renumber affected stage positions consistently.
+4. Insert one immutable `deal_stage_events` row with prior/new stages and timestamp. Do not emit a stage-change event for an in-column reorder.
+5. Commit and return the updated deal. The UI refreshes the pipeline, totals, dashboard and timeline from persisted responses; on error it keeps the old placement and reports the failure.
+
+Creating a deal directly in Won or Lost is supported because deals may be added to any pipeline column. Initialize the stage probability, actual close date and (for Won) immutable win snapshots as part of that create transaction. Once created or moved into either closed stage, the deal cannot move to another stage.
+
+Manual probability edits are accepted only within 0-100 and remain in effect until a real stage change. Expected revenue is computed as `value_cents * probability / 100`, rounded to the nearest cent using half-up rounding. Open-pipeline totals include only New, Qualified, Proposal and Negotiation deals. Won/Lost deal values are retained in history but excluded from current open-pipeline and expected-revenue totals.
+
+## Validation and acceptance
+
+- Unit-test stage defaults, manual probability edits and resets on stage changes; calculations use cents and exclude closed stages from open totals.
+- Unit-test win-value snapshots, stage-event creation, rejection of transitions out of Won/Lost, soft deletion without cascading and with linked-record filtering, same-organization primary-contact validation, activity links and follow-up completion.
+- End-to-end test adding, searching, editing and deleting records; contact status filters; detail timelines; activity/follow-up flows; and all Dashboard sections.
+- End-to-end test moving and reordering cards, adding a deal to a column, refreshing to confirm position and stage persistence, and verifying probability and totals update immediately.
+- Verify the seed command restores sample data and all changes survive refresh and restart.
+- Use the app end to end in Chrome or Edge. Check each screen visually against this brand direction and confirm there are no browser-console errors.
+- `npm test` runs the frontend unit tests, backend tests and browser end-to-end tests, using a test database that does not alter the user's data.
+
+## Open design follow-ups
+
+- Create three Dashboard and Pipeline HTML mockups from this spec, compare screenshots, and record the selected direction here before building.
