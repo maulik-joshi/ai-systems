@@ -19,3 +19,8 @@
 - Refined the planned feature-oriented frontend and backend structure, isolated database-specific setup, and added versioned migration and recovery requirements.
 - Implemented the local MVP foundation, seeded SQLite CRM data, FastAPI record/pipeline/dashboard APIs, React desktop UI, browser harness, reset/start scripts and passing backend, frontend and Playwright smoke tests.
 - Verified `npm test` from the workspace with isolated test data; run `npm run dev` to start the app, open `http://127.0.0.1:5173`, and run `npm run seed` to reset the selected database to sample data.
+- Added Alembic schema upgrades and legacy-database adoption, centralized visibility predicates, and isolated Playwright test data with per-test reset verification.
+- Completed and tested record, pipeline, activity and dashboard workflows; fixed empty close-date submission, stage-failure assertions, and stale E2E data leakage.
+- Bundled the SIL OFL brand fonts locally and documented SQLite backup and recovery steps in `docs/RECOVERY.md`.
+- Verified on Windows: 31 backend tests, 10 Vitest tests and 14 Playwright tests pass; macOS/Linux, offline provisioning and manual visual acceptance remain unverified.
+- Future implementation remains: API route/service/query modules and frontend feature components are still concentrated in `backend/main.py` and `frontend/src/App.tsx`; schema migration tests cover legacy adoption, not an upgrade from a prior Alembic revision.

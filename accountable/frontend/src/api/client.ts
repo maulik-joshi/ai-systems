@@ -1,16 +1,26 @@
 const API="/api";
-async function request(path:string,options:RequestInit={}){
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(path:string,options:RequestInit={}):Promise<T>{
   const response=await fetch(API+path,{...options,headers:{"Content-Type":"application/json",...options.headers}});
   if(!response.ok){
     let message="Request failed";
-    try{const body=await response.json();message=typeof body.detail==="string"?body.detail:message}catch{}
-    throw new Error(message);
+    try{
+      const body=await response.json();
+      message=typeof body.detail==="string"?body.detail:Array.isArray(body.detail)?body.detail.map((item:{msg?:string})=>item.msg).filter(Boolean).join("; "):message;
+    }catch{}
+    throw new ApiError(message,response.status);
   }
-  return response.status===204?null:response.json();
+  return response.status===204?null as T:response.json() as Promise<T>;
 }
 export const api={
-  get:(path:string)=>request(path),
-  post:(path:string,body:any)=>request(path,{method:"POST",body:JSON.stringify(body)}),
-  put:(path:string,body:any)=>request(path,{method:"PUT",body:JSON.stringify(body)}),
-  delete:(path:string)=>request(path,{method:"DELETE"})
+  get:<T=unknown>(path:string)=>request<T>(path),
+  post:<T=unknown>(path:string,body:unknown)=>request<T>(path,{method:"POST",body:JSON.stringify(body)}),
+  put:<T=unknown>(path:string,body:unknown)=>request<T>(path,{method:"PUT",body:JSON.stringify(body)}),
+  delete:<T=unknown>(path:string)=>request<T>(path,{method:"DELETE"})
 };

@@ -1,31 +1,47 @@
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from typing import Optional
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update, delete as sqldel, func
 
 from backend.db.engine import get_engine
-from backend.db.tables import metadata, organizations, contacts, deals, activities, deal_stage_events
+from backend.db.migrate import upgrade_database
+from backend.db.tables import organizations, contacts, deals, activities, deal_stage_events
+from backend.db.visibility import visible_contact, visible_deal, visible_org
 from backend.errors import not_found, validation, conflict
 from backend.seed import seed_database
 
-app = FastAPI(title="Accountable")
-app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173","http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
-
-@app.on_event("startup")
-def startup():
-    metadata.create_all(get_engine())
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    upgrade_database()
     seed_database()
+    yield
+
+
+app = FastAPI(title="Accountable", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173","http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
 
 STAGES=["New","Qualified","Proposal","Negotiation","Won","Lost"]
 DEFAULTS={"New":10,"Qualified":25,"Proposal":50,"Negotiation":75,"Won":100,"Lost":0}
+
+def expected_cents(value_cents: int, probability: int) -> int:
+    return (value_cents * probability + 50) // 100
 
 class OrgIn(BaseModel):
     name: str = Field(min_length=1)
     website: str=""
     industry: str=""
     notes: str=""
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        value=value.strip()
+        if not value:
+            raise ValueError("Name is required")
+        return value
+
 class ContactIn(BaseModel):
     name: str=Field(min_length=1)
     email: str=""
@@ -33,6 +49,14 @@ class ContactIn(BaseModel):
     job_title: str=""
     organization_id: int
     status: str
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        value=value.strip()
+        if not value:
+            raise ValueError("Name is required")
+        return value
+
 class DealIn(BaseModel):
     name: str=Field(min_length=1)
     organization_id: int
@@ -41,19 +65,42 @@ class DealIn(BaseModel):
     value_cents: int=Field(ge=0)
     probability: Optional[int]=Field(default=None, ge=0, le=100)
     expected_close_date: Optional[date]=None
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        value=value.strip()
+        if not value:
+            raise ValueError("Name is required")
+        return value
+
+class DealUpdate(BaseModel):
+    name: str = Field(min_length=1)
+    organization_id: int
+    primary_contact_id: Optional[int] = None
+    stage: str
+    value_cents: int = Field(ge=0)
+    probability: Optional[int] = Field(default=None, ge=0, le=100)
+    expected_close_date: Optional[date] = None
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        value=value.strip()
+        if not value:
+            raise ValueError("Name is required")
+        return value
 
 def now(): return datetime.now(timezone.utc)
 
 def visible_org_row(c, oid):
-    r=c.execute(select(organizations).where(organizations.c.id==oid, organizations.c.deleted_at.is_(None))).mappings().first()
+    r=c.execute(select(organizations).where(organizations.c.id==oid, visible_org())).mappings().first()
     return r
 
 def visible_contact_row(c, cid):
-    r=c.execute(select(contacts).join(organizations, organizations.c.id==contacts.c.organization_id).where(contacts.c.id==cid, contacts.c.deleted_at.is_(None), organizations.c.deleted_at.is_(None))).mappings().first()
+    r=c.execute(select(contacts).join(organizations, organizations.c.id==contacts.c.organization_id).where(contacts.c.id==cid, visible_contact())).mappings().first()
     return r
 
 def visible_deal_row(c, did):
-    r=c.execute(select(deals).join(organizations, organizations.c.id==deals.c.organization_id).where(deals.c.id==did, deals.c.deleted_at.is_(None), organizations.c.deleted_at.is_(None))).mappings().first()
+    r=c.execute(select(deals).join(organizations, organizations.c.id==deals.c.organization_id).where(deals.c.id==did, visible_deal())).mappings().first()
     return r
 
 def org_dict(r):
@@ -62,7 +109,7 @@ def org_dict(r):
 @app.get("/api/organizations")
 def organizations_list(search: str="", sort: str="name", order: str="asc"):
     with get_engine().connect() as c:
-        stmt=select(organizations).where(organizations.c.deleted_at.is_(None))
+        stmt=select(organizations).where(visible_org())
         if search: stmt=stmt.where(func.lower(organizations.c.name).contains(search.lower()))
         col={"name":organizations.c.name,"industry":organizations.c.industry,"id":organizations.c.id}.get(sort, organizations.c.name)
         stmt=stmt.order_by(col.asc() if order=="asc" else col.desc(), organizations.c.id.asc())
@@ -80,8 +127,8 @@ def organization_detail(oid:int):
     with get_engine().connect() as c:
         org=visible_org_row(c,oid)
         if not org: not_found("Organization")
-        cs=[dict(r) for r in c.execute(select(contacts).where(contacts.c.organization_id==oid,contacts.c.deleted_at.is_(None)).order_by(contacts.c.name)).mappings()]
-        ds=[dict(r) for r in c.execute(select(deals).where(deals.c.organization_id==oid,deals.c.deleted_at.is_(None)).order_by(deals.c.position)).mappings()]
+        cs=[dict(r) for r in c.execute(select(contacts).join(organizations,organizations.c.id==contacts.c.organization_id).where(contacts.c.organization_id==oid,visible_contact()).order_by(contacts.c.name)).mappings()]
+        ds=[deal_response(c,r) for r in c.execute(select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.organization_id==oid,visible_deal()).order_by(deals.c.position)).mappings()]
         return {"organization":dict(org),"contacts":cs,"deals":ds}
 
 @app.put("/api/organizations/{oid}")
@@ -101,7 +148,7 @@ def organizations_delete(oid:int):
 @app.get("/api/contacts")
 def contacts_list(search:str="",status:str="",sort:str="name",order:str="asc"):
     with get_engine().connect() as c:
-        stmt=select(contacts).join(organizations,organizations.c.id==contacts.c.organization_id).where(contacts.c.deleted_at.is_(None),organizations.c.deleted_at.is_(None))
+        stmt=select(contacts).join(organizations,organizations.c.id==contacts.c.organization_id).where(visible_contact())
         if search: stmt=stmt.where(func.lower(contacts.c.name).contains(search.lower()))
         if status: 
             if status.lower() not in ("lead","qualified","customer"): validation("Invalid contact status")
@@ -129,7 +176,7 @@ def contact_detail(cid:int):
         r=visible_contact_row(c,cid)
         if not r: not_found("Contact")
         d=dict(r); d["organization"]=dict(c.execute(select(organizations).where(organizations.c.id==r["organization_id"])).mappings().first())
-        deals_visible=[dict(x) for x in c.execute(select(deals).where(deals.c.primary_contact_id==cid,deals.c.deleted_at.is_(None),deals.c.organization_id==r["organization_id"]).join(organizations,organizations.c.id==deals.c.organization_id).where(organizations.c.deleted_at.is_(None))).mappings()]
+        deals_visible=[deal_response(c,x) for x in c.execute(select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.primary_contact_id==cid,visible_deal(),deals.c.organization_id==r["organization_id"])).mappings()]
         timeline=timeline_for(c,contact_id=cid)
         return {"contact":d,"deals":deals_visible,"timeline":timeline}
 
@@ -154,13 +201,15 @@ def deal_response(c,r):
     cid=d["primary_contact_id"]
     cr=visible_contact_row(c,cid) if cid else None
     d["primary_contact"]=dict(cr) if cr and cr["organization_id"]==d["organization_id"] else None
+    if d["primary_contact"] is None:
+        d["primary_contact_id"]=None
     d["organization"]=dict(c.execute(select(organizations).where(organizations.c.id==d["organization_id"])).mappings().first())
     return d
 
 @app.get("/api/deals")
 def deals_list(search:str="",sort:str="name",order:str="asc"):
     with get_engine().connect() as c:
-        stmt=select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.deleted_at.is_(None),organizations.c.deleted_at.is_(None))
+        stmt=select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(visible_deal())
         if search: stmt=stmt.where(func.lower(deals.c.name).contains(search.lower()))
         col={"name":deals.c.name,"stage":deals.c.stage,"value":deals.c.value_cents,"probability":deals.c.probability,"id":deals.c.id}.get(sort,deals.c.name)
         stmt=stmt.order_by(col.asc() if order=="asc" else col.desc(),deals.c.id.asc())
@@ -173,15 +222,14 @@ def deals_create(body:DealIn):
         if not visible_org_row(c,body.organization_id): validation("Organization is not active")
         cr=visible_contact_row(c,body.primary_contact_id)
         if not cr or cr["organization_id"]!=body.organization_id: validation("Primary contact must belong to the organization")
-        position=c.execute(select(func.count()).select_from(deals).where(deals.c.organization_id!=None,deals.c.stage==body.stage,deals.c.deleted_at.is_(None))).scalar_one()
+        position=c.execute(select(func.count()).select_from(deals.join(organizations,organizations.c.id==deals.c.organization_id)).where(deals.c.stage==body.stage,visible_deal())).scalar_one()
         probability=body.probability if body.probability is not None else DEFAULTS[body.stage]
         vals=dict(name=body.name,organization_id=body.organization_id,primary_contact_id=body.primary_contact_id,stage=body.stage,value_cents=body.value_cents,probability=probability,expected_close_date=body.expected_close_date,position=position,created_at=now(),updated_at=now())
         if body.stage in ("Won","Lost"):
-            vals["actual_close_date"]=date.today()
+            vals["actual_close_date"]=now().date()
         if body.stage=="Won":
             vals.update(won_value_cents=body.value_cents,won_at=now())
         r=c.execute(deals.insert().values(**vals)); did=r.inserted_primary_key[0]
-        c.execute(deal_stage_events.insert().values(deal_id=did,prior_stage="",new_stage=body.stage,event_time=now()))
         rr=visible_deal_row(c,did)
         return deal_response(c,rr)
 
@@ -193,20 +241,22 @@ def deal_detail(did:int):
         return {"deal":deal_response(c,r),"timeline":timeline_for(c,deal_id=did)}
 
 @app.put("/api/deals/{did}")
-def deals_update(did:int,body:DealIn):
+def deals_update(did:int,body:DealUpdate):
     if body.stage not in STAGES: validation("Invalid stage")
     with get_engine().begin() as c:
         r=visible_deal_row(c,did)
         if not r:not_found("Deal")
         if body.stage!=r["stage"]: conflict("Use the pipeline placement operation to change stage")
         if not visible_org_row(c,body.organization_id): validation("Organization is not active")
-        cr=visible_contact_row(c,body.primary_contact_id)
+        target_contact_id=body.primary_contact_id or r["primary_contact_id"]
+        cr=visible_contact_row(c,target_contact_id)
         if cr and cr["organization_id"]!=body.organization_id: validation("Primary contact must belong to the organization")
-        if body.primary_contact_id and not cr:
-            old=deal_response(c,r)["primary_contact"]
-            if old is not None: validation("Primary contact is not active")
+        if not cr:
+            old_contact_id=r["primary_contact_id"]
+            if body.organization_id != r["organization_id"] or target_contact_id != old_contact_id:
+                validation("Primary contact is not active")
         probability=r["probability"] if body.probability is None else body.probability
-        c.execute(update(deals).where(deals.c.id==did).values(name=body.name,organization_id=body.organization_id,primary_contact_id=body.primary_contact_id,value_cents=body.value_cents,probability=probability,expected_close_date=body.expected_close_date,updated_at=now()))
+        c.execute(update(deals).where(deals.c.id==did).values(name=body.name,organization_id=body.organization_id,primary_contact_id=target_contact_id,value_cents=body.value_cents,probability=probability,expected_close_date=body.expected_close_date,updated_at=now()))
         rr=visible_deal_row(c,did)
         return deal_response(c,rr)
 
@@ -231,8 +281,9 @@ def pipeline_move(did:int,body:PlacementIn):
         if old_stage in ("Won","Lost") and body.stage!=old_stage:
             conflict("Won and Lost deals are terminal")
         same=old_stage==body.stage
-        destination=[dict(x) for x in c.execute(select(deals).where(deals.c.stage==body.stage,deals.c.deleted_at.is_(None)).order_by(deals.c.position.asc(),deals.c.id.asc())).mappings()]
-        source=[dict(x) for x in c.execute(select(deals).where(deals.c.stage==old_stage,deals.c.deleted_at.is_(None)).order_by(deals.c.position.asc(),deals.c.id.asc())).mappings()]
+        visible_ordering=deals.join(organizations,organizations.c.id==deals.c.organization_id)
+        destination=[dict(x) for x in c.execute(select(deals).select_from(visible_ordering).where(deals.c.stage==body.stage,visible_deal()).order_by(deals.c.position.asc(),deals.c.id.asc())).mappings()]
+        source=[dict(x) for x in c.execute(select(deals).select_from(visible_ordering).where(deals.c.stage==old_stage,visible_deal()).order_by(deals.c.position.asc(),deals.c.id.asc())).mappings()]
         if same:
             ordered=[x for x in destination if x["id"]!=did]
             pos=min(body.position,len(ordered)); ordered.insert(pos,dict(r))
@@ -261,12 +312,12 @@ def pipeline():
     with get_engine().connect() as c:
         result={}
         for stage in STAGES:
-            rows=[dict(r) for r in c.execute(select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.stage==stage,deals.c.deleted_at.is_(None),organizations.c.deleted_at.is_(None)).order_by(deals.c.position.asc(),deals.c.id.asc())).mappings()]
+            rows=[dict(r) for r in c.execute(select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.stage==stage,visible_deal()).order_by(deals.c.position.asc(),deals.c.id.asc())).mappings()]
             gross=sum(r["value_cents"] for r in rows)
-            expected=sum(r["value_cents"]*r["probability"]//100 for r in rows) if stage not in ("Won","Lost") else 0
+            expected=sum(expected_cents(r["value_cents"],r["probability"]) for r in rows) if stage not in ("Won","Lost") else 0
             result[stage]={"deals":[deal_response(c,r) for r in rows],"gross_cents":gross,"expected_cents":expected,"count":len(rows)}
         open_rows=[x for s in STAGES[:4] for x in result[s]["deals"]]
-        return {"stages":result,"open_gross_cents":sum(r["value_cents"] for r in open_rows),"open_expected_cents":sum(r["value_cents"]*r["probability"]/100 for r in open_rows)//1,"lost_gross_cents":result["Lost"]["gross_cents"]}
+        return {"stages":result,"open_gross_cents":sum(r["value_cents"] for r in open_rows),"open_expected_cents":sum(expected_cents(r["value_cents"],r["probability"]) for r in open_rows),"lost_gross_cents":result["Lost"]["gross_cents"]}
 
 class ActivityIn(BaseModel):
     type: str
@@ -287,6 +338,8 @@ def activity_visible(c,r):
     return d
 
 def timeline_for(c,contact_id=None,deal_id=None,page:int=1,page_size:int=100):
+    if page < 1 or page_size < 1 or page_size > 200:
+        validation("Page must be positive and page size must be between 1 and 200")
     items=[]
     if contact_id:
         stmt=select(activities).where(activities.c.contact_id==contact_id)
@@ -304,7 +357,10 @@ def timeline_for(c,contact_id=None,deal_id=None,page:int=1,page_size:int=100):
                 items.append(d)
         er=select(deal_stage_events).where(deal_stage_events.c.deal_id==deal_id)
         for r in c.execute(er).mappings():
-            d=dict(r);d["kind"]="stage";d["timestamp"]=d["event_time"];items.append(d)
+            d=dict(r);d["kind"]="stage";d["timestamp"]=d["event_time"]
+            deal=c.execute(select(deals.c.name).where(deals.c.id==deal_id)).scalar_one_or_none()
+            d["description"]=f"{deal} moved from {d['prior_stage']} to {d['new_stage']}"
+            items.append(d)
     unique={ (x["kind"],x["id"]):x for x in items}
     items=sorted(unique.values(),key=lambda x:x["timestamp"],reverse=True)
     start=(page-1)*page_size
@@ -312,6 +368,8 @@ def timeline_for(c,contact_id=None,deal_id=None,page:int=1,page_size:int=100):
 
 @app.get("/api/activities")
 def activities_list(contact_id:Optional[int]=None,deal_id:Optional[int]=None,page:int=1,page_size:int=100):
+    if contact_id is None and deal_id is None:
+        validation("A contact or deal is required for a timeline")
     with get_engine().connect() as c:
         if contact_id:return timeline_for(c,contact_id=contact_id,page=page,page_size=page_size)
         if deal_id:return timeline_for(c,deal_id=deal_id,page=page,page_size=page_size)
@@ -336,8 +394,17 @@ def activities_update(aid:int,body:ActivityIn):
     with get_engine().begin() as c:
         r=c.execute(select(activities).where(activities.c.id==aid)).mappings().first()
         if not r or not activity_visible(c,r):not_found("Activity")
+        if body.contact_id and not visible_contact_row(c,body.contact_id):validation("Contact is not active")
+        if body.deal_id and not visible_deal_row(c,body.deal_id):validation("Deal is not active")
         c.execute(update(activities).where(activities.c.id==aid).values(type=body.type,description=body.description,event_time=body.event_time,contact_id=body.contact_id,deal_id=body.deal_id,follow_up_date=body.follow_up_date,updated_at=now()))
         return dict(c.execute(select(activities).where(activities.c.id==aid)).mappings().first())
+
+@app.get("/api/activities/{aid}")
+def activities_read(aid:int):
+    with get_engine().connect() as c:
+        r=c.execute(select(activities).where(activities.c.id==aid)).mappings().first()
+        if not r or not activity_visible(c,r):not_found("Activity")
+        return dict(r)
 
 @app.delete("/api/activities/{aid}")
 def activities_delete(aid:int):
@@ -361,14 +428,24 @@ def dashboard():
         pipeline_data=pipeline()
         open_gross=pipeline_data["open_gross_cents"]
         open_expected=pipeline_data["open_expected_cents"]
-        won=c.execute(select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.stage=="Won",deals.c.deleted_at.is_(None),organizations.c.deleted_at.is_(None))).mappings()
+        won=c.execute(select(deals).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.stage=="Won",visible_deal())).mappings()
         won_rows=[dict(r) for r in won]
-        won_revenue=sum(r["won_value_cents"] or r["value_cents"] for r in won_rows)
         today=date.today()
+        first_month=today.replace(day=1)
+        start_year=first_month.year
+        start_month=first_month.month-11
+        while start_month<=0:
+            start_month+=12
+            start_year-=1
+        first_month=date(start_year,start_month,1)
+        won_rows=[r for r in won_rows if r["won_at"] and r["won_at"].date()>=first_month]
+        won_revenue=sum(r["won_value_cents"] or r["value_cents"] for r in won_rows)
         recent=[]
-        timeline_rows=c.execute(select(deal_stage_events).join(deals,deals.c.id==deal_stage_events.c.deal_id).join(organizations,organizations.c.id==deals.c.organization_id).where(deals.c.deleted_at.is_(None),organizations.c.deleted_at.is_(None)).order_by(deal_stage_events.c.event_time.desc()).limit(10)).mappings()
+        timeline_rows=c.execute(select(deal_stage_events).join(deals,deals.c.id==deal_stage_events.c.deal_id).join(organizations,organizations.c.id==deals.c.organization_id).where(visible_deal()).order_by(deal_stage_events.c.event_time.desc()).limit(10)).mappings()
         for r in timeline_rows:
-            d=dict(r);d["kind"]="stage";recent.append(d)
+            d=dict(r);d["kind"]="stage"
+            d["description"]=f"Deal moved from {d['prior_stage']} to {d['new_stage']}"
+            recent.append(d)
         ar=c.execute(select(activities).order_by(activities.c.event_time.desc()).limit(20)).mappings()
         for r in ar:
             d=activity_visible(c,r)

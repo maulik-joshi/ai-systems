@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from backend.config import database_path
+import backend.db.sqlite  # noqa: F401
 
 engine: Engine | None = None
 
