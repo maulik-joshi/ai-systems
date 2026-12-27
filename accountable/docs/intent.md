@@ -10,6 +10,8 @@ Accountable is a business management system: a sales CRM that will grow into a f
 
 The MVP is primarily a test bed for future development. The pipeline board is the most important part of the product, followed by the dashboard, organization management, contact management, and contact/deal detail pages.
 
+Organize the MVP around product features so it can grow without concentrating unrelated behavior in a few large files. Keep database-specific behavior contained and evolve the local schema with versioned, data-preserving migrations. This prepares for a later move to Supabase without implementing that move or changing the local, single-user MVP scope.
+
 ### Five sections
 
 - **Dashboard**, the landing page: how sales are going at a glance. Over the most recent 12 months, grouped by month, it shows deals won and revenue won, the open pipeline and its expected revenue (each deal's value times its probability of close), a sales funnel showing how much value reaches each stage, recent activity, and the follow-ups that are coming up or overdue. Revenue won uses the deal value at the time the deal became Won. Won and Lost deals remain available in historical figures. It should be visually stunning, with at least a line chart, a bar chart and a visual of the pipeline. Which figures each one shows, and how, is the designer's call.

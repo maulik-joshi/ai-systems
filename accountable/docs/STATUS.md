@@ -12,3 +12,8 @@
 - Rebalanced the seeded pipeline sample totals so gross value narrows from New through Won, with Lost shown separately.
 - Aligned mockup 1 pipeline cards and totals with the seeded stage distribution and the $780,000 weighted open-revenue total.
 - Refreshed mockup 1 dashboard and pipeline screenshots to reflect the updated layout and sample values.
+- Added a phased MVP implementation plan covering planned files, work order, risks and unit/end-to-end proof.
+- Expanded the MVP plan with a proposed file inventory, detailed phase steps and individually checkable test cases.
+- Added spec requirement-group IDs and mapped the detailed implementation phases to every spec requirement in the plan.
+- Revised soft-delete visibility so contact and deal deletion do not hide active parent records, and contact deletion does not hide deals.
+- Refined the planned feature-oriented frontend and backend structure, isolated database-specific setup, and added versioned migration and recovery requirements.
