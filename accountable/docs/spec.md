@@ -106,6 +106,7 @@ An activity is a note, call or email related to a contact, a deal, or both. It h
 
 - Persist all changes across browser refreshes and application restarts.
 - Seed realistic sample organizations, contacts at every status, deals at every stage (including historical wins/losses, future closes and late deals) and activities with upcoming and overdue follow-ups.
+- Seed two open deals in each open stage, with gross stage totals of New $800,000, Qualified $600,000, Proposal $500,000 and Negotiation $400,000. Seed 18 Won deals totaling $247,850 and two Lost deals totaling $300,000; show Lost as a separate outcome, outside the funnel. The open deals total $2,300,000 gross and $780,000 probability-weighted expected revenue. This creates a funnel where New is largest and Won is smallest by gross value.
 - The documented seed command resets the local database to the sample data.
 - Support approximately 50 organizations, 100 contacts and 50 deals, plus an effectively unbounded number of activities for the local SQLite database.
 
@@ -200,6 +201,6 @@ Manual probability edits are accepted only within 0-100 and remain in effect unt
 - Use the app end to end in Chrome or Edge. Check each screen visually against this brand direction and confirm there are no browser-console errors.
 - `npm test` runs the frontend unit tests, backend tests and browser end-to-end tests, using a test database that does not alter the user's data.
 
-## Open design follow-ups
+## Selected mockup
 
-- Create three Dashboard and Pipeline HTML mockups from this spec, compare screenshots, and record the selected direction here before building.
+Use [Mockup 1: Forecast desk](mockups/01-forecast-desk.html) as the implementation direction. Its persistent side navigation keeps the five work areas clear, while the dashboard gives revenue history and the stage-by-stage gross-value funnel equal prominence. Expected revenue remains a separate weighted metric, and the pipeline is one click away in the fixed six-stage board. Preserve this hierarchy and the brand palette during implementation.

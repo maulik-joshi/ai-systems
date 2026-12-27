@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accountable - Forecast desk</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --sea: #06d6a0;
+      --sea-ink: #05694f;
+      --midnight: #073b4c;
+      --mist: #cdd8db;
+      --page: #f0f4f5;
+      --white: #fff;
+      --sun: #ffc145;
+      --sun-ink: #815a00;
+      --coral: #f78c6b;
+      --coral-ink: #9d4026;
+      --blue: #118ab2;
+      --raspberry: #ef476f;
+      --muted: #687d84;
+      --line: #dce6e8;
+      --sans: "Instrument Sans", "Segoe UI", Arial, sans-serif;
+      --serif: "Instrument Serif", Georgia, serif;
+      --mono: "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--midnight); font-family: var(--sans); }
+    button { font: inherit; color: inherit; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 214px minmax(0, 1fr); }
+    .sidebar { background: var(--midnight); color: var(--mist); padding: 26px 18px; display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 11px; color: white; font-size: 19px; font-weight: 650; letter-spacing: -.04em; padding: 0 10px 34px; }
+    .brand-mark { width: 22px; height: 22px; border-radius: 7px 7px 7px 2px; background: var(--sea); display: grid; place-items: center; color: var(--midnight); font-size: 14px; font-weight: 800; }
+    .nav-label { color: #86a0a7; font-size: 11px; padding: 0 11px; margin: 0 0 9px; }
+    .nav { display: grid; gap: 5px; }
+    .nav button { border: 0; background: transparent; color: #bed0d4; text-align: left; padding: 11px 12px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+    .nav button:hover, .nav button:focus-visible { background: #124b5b; outline: none; color: white; }
+    .nav button.active { color: var(--midnight); background: var(--sea); font-weight: 650; }
+    .side-note { margin-top: auto; border-radius: 14px; background: #104b5b; padding: 15px; color: var(--mist); font-size: 12px; line-height: 1.5; }
+    .side-note strong { display: block; color: white; font-size: 13px; margin-bottom: 4px; }
+    .main { min-width: 0; padding: 29px 34px 38px; max-width: 1600px; width: 100%; margin: 0 auto; }
+    .topline { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 23px; }
+    .eyebrow { color: var(--muted); font-size: 12px; margin: 0 0 5px; }
+    h1 { margin: 0; font-size: clamp(25px, 2.4vw, 34px); font-weight: 620; letter-spacing: -.05em; }
+    .actions { display: flex; align-items: center; gap: 11px; }
+    .period { background: white; border: 0; border-radius: 9px; padding: 10px 13px; color: var(--midnight); font-size: 12px; }
+    .primary { border: 0; border-radius: 9px; background: var(--sea); color: var(--midnight); padding: 11px 15px; font-weight: 650; cursor: pointer; }
+    .primary:focus-visible, .period:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+    .metric { background: var(--white); border-radius: 15px; padding: 16px 18px 14px; min-height: 97px; }
+    .metric-label { color: var(--muted); font-size: 12px; }
+    .metric-value { font-family: var(--mono); font-size: clamp(19px, 2vw, 26px); letter-spacing: -.06em; margin: 8px 0 2px; }
+    .metric-note { color: var(--muted); font-size: 11px; }
+    .metric.expected { background: var(--midnight); color: white; }
+    .metric.expected .metric-label, .metric.expected .metric-note { color: #c4d6da; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(310px, .8fr); gap: 14px; align-items: start; }
+    .left-stack, .right-stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
+    .panel { background: var(--white); border-radius: 17px; padding: 19px 20px; min-width: 0; }
+    .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+    h2 { font-size: 15px; margin: 0; letter-spacing: -.02em; font-weight: 650; }
+    .sub { color: var(--muted); font-size: 11px; }
+    .chart-key { display: flex; gap: 14px; color: var(--muted); font-size: 11px; }
+    .key { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--sea); }
+    .dot.blue { background: var(--blue); }
+    .chart { width: 100%; height: 202px; overflow: visible; }
+    .axis { fill: #74888e; font: 10px var(--sans); }
+    .gridline { stroke: #e8eef0; stroke-width: 1; }
+    .revenue-line { fill: none; stroke: var(--sea-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .deals-line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-dasharray: 5 5; stroke-linecap: round; }
+    .point { fill: white; stroke: var(--sea-ink); stroke-width: 2.5; }
+    .funnel-chart { display: grid; justify-items: center; gap: 3px; margin: 10px 0 12px; }
+    .funnel-stage { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; color: var(--midnight); font-size: 10px; font-weight: 650; clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%); }
+    .funnel-stage strong { font: 10px var(--mono); }
+    .funnel-stage.new { width: 100%; background: var(--sea); }
+    .funnel-stage.qualified { width: 75%; background: var(--sun); }
+    .funnel-stage.proposal { width: 63%; background: var(--coral); }
+    .funnel-stage.negotiation { width: 50%; background: var(--blue); color: white; }
+    .funnel-stage.won { width: 31%; background: var(--sea-ink); color: white; }
+    .lost-outcome { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 0; margin-top: 9px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 10px; }
+    .lost-outcome strong { color: var(--raspberry); font: 10px var(--mono); }
+    .activity-list, .task-list { display: grid; gap: 0; }
+    .activity, .task { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid #edf1f2; }
+    .activity:last-child, .task:last-child { border-bottom: 0; }
+    .activity-mark { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--sea); }
+    .activity-mark.call { background: var(--blue); }
+    .activity-mark.note { background: var(--coral); }
+    .activity-text, .task-text { font-size: 12px; line-height: 1.45; }
+    .activity-text strong, .task-text strong { font-weight: 620; }
+    .activity-time, .task-date { color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .task-date.late { color: #b62b51; font-weight: 650; }
+    .task-org { color: var(--muted); font-size: 10px; margin-top: 2px; }
+    .screen[hidden] { display: none; }
+    .board-summary { display: flex; gap: 28px; padding: 16px 19px; border-radius: 14px; background: var(--midnight); color: white; margin-bottom: 14px; }
+    .board-summary span { display: block; color: #bbd0d4; font-size: 10px; margin-bottom: 5px; }
+    .board-summary strong { font: 18px var(--mono); }
+    .board-wrap { overflow-x: auto; padding-bottom: 8px; }
+    .board { display: grid; grid-template-columns: repeat(6, minmax(145px, 1fr)); gap: 10px; min-width: 970px; align-items: start; }
+    .column { background: #e8eff0; border-radius: 13px; padding: 10px; min-height: 400px; }
+    .column-head { padding: 4px 3px 11px; border-top: 3px solid var(--sea); }
+    .column.qualified .column-head { border-color: var(--sun); }
+    .column.proposal .column-head { border-color: var(--coral); }
+    .column.negotiation .column-head { border-color: var(--blue); }
+    .column.won .column-head { border-color: var(--sea-ink); }
+    .column.lost .column-head { border-color: var(--raspberry); }
+    .column-title { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 650; margin: 7px 0 4px; }
+    .column-meta { display: flex; justify-content: space-between; gap: 4px; color: var(--muted); font: 9px var(--mono); }
+    .deal-card { background: white; border-radius: 10px; padding: 11px; margin-bottom: 8px; }
+    .deal-card h3 { font-size: 11px; margin: 0 0 5px; line-height: 1.35; }
+    .deal-card p { color: var(--muted); font-size: 10px; margin: 0 0 10px; }
+    .deal-line { display: flex; justify-content: space-between; gap: 4px; font: 9px var(--mono); }
+    .deal-foot { margin-top: 7px; display: flex; justify-content: space-between; color: var(--muted); font-size: 9px; }
+    .late-label { color: #bc3156; font-weight: 650; }
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { padding: 13px 16px; flex-direction: row; align-items: center; gap: 20px; }
+      .brand { padding: 0; }
+      .nav-label, .side-note { display: none; }
+      .nav { display: flex; overflow-x: auto; }
+      .main { padding: 22px 18px; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .topline { align-items: flex-start; flex-direction: column; }
+      .actions { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">a</span>Accountable</div>
+      <div>
+        <p class="nav-label">WORKSPACE</p>
+        <nav class="nav" aria-label="Main navigation">
+          <button class="active" data-view="dashboard" aria-current="page">Dashboard</button>
+          <button>Organizations</button><button>Contacts</button><button>Deals</button>
+          <button data-view="pipeline">Pipeline</button>
+        </nav>
+      </div>
+      <div class="side-note"><strong>One good next step</strong>Keep the forecast honest. Move a deal when the conversation changes.</div>
+    </aside>
+    <main class="main">
+      <section class="screen" id="dashboard">
+        <header class="topline">
+          <div><p class="eyebrow">Monday, May 19, 2025</p><h1>Sales overview</h1></div>
+          <div class="actions"><button class="period">Last 12 months</button><button class="primary">+ New deal</button></div>
+        </header>
+        <div class="metrics">
+          <article class="metric"><div class="metric-label">Revenue won</div><div class="metric-value">$247,850</div><div class="metric-note">18 deals closed</div></article>
+          <article class="metric"><div class="metric-label">Open pipeline</div><div class="metric-value">$2,300,000</div><div class="metric-note">8 active deals</div></article>
+          <article class="metric expected"><div class="metric-label">Expected revenue</div><div class="metric-value">$780,000</div><div class="metric-note">Value weighted by deal stage</div></article>
+          <article class="metric"><div class="metric-label">Follow-ups due</div><div class="metric-value">06</div><div class="metric-note">2 are overdue</div></article>
+        </div>
+        <div class="dashboard-grid">
+          <div class="left-stack">
+            <section class="panel">
+              <div class="panel-head"><div><h2>Revenue won</h2><span class="sub">Monthly results, May to May</span></div><div class="chart-key"><span class="key"><i class="dot"></i>Revenue</span><span class="key"><i class="dot blue"></i>Deals won</span></div></div>
+              <svg class="chart" viewBox="0 0 660 210" role="img" aria-label="Line chart of monthly won revenue and deals won">
+                <line class="gridline" x1="42" y1="25" x2="644" y2="25"/><line class="gridline" x1="42" y1="75" x2="644" y2="75"/><line class="gridline" x1="42" y1="125" x2="644" y2="125"/><line class="gridline" x1="42" y1="175" x2="644" y2="175"/>
+                <text class="axis" x="0" y="29">$60k</text><text class="axis" x="0" y="79">$40k</text><text class="axis" x="0" y="129">$20k</text><text class="axis" x="12" y="179">$0</text>
+                <polyline class="revenue-line" points="48,144 100,119 152,128 204,91 256,105 308,73 360,89 412,55 464,79 516,48 568,62 630,31"/>
+                <polyline class="deals-line" points="48,161 100,148 152,154 204,130 256,143 308,119 360,131 412,100 464,114 516,95 568,105 630,81"/>
+                <circle class="point" cx="48" cy="144" r="4"/><circle class="point" cx="204" cy="91" r="4"/><circle class="point" cx="412" cy="55" r="4"/><circle class="point" cx="630" cy="31" r="4"/>
+                <text class="axis" x="43" y="198">Jun</text><text class="axis" x="146" y="198">Aug</text><text class="axis" x="250" y="198">Oct</text><text class="axis" x="355" y="198">Dec</text><text class="axis" x="458" y="198">Feb</text><text class="axis" x="562" y="198">Apr</text><text class="axis" x="620" y="198">May</text>
+              </svg>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><div><h2>Sales funnel</h2><span class="sub">Gross value narrows from New to Won</span></div><span class="sub">USD</span></div>
+              <div class="funnel-chart" role="img" aria-label="Gross sales value: New 800 thousand dollars, Qualified 600 thousand, Proposal 500 thousand, Negotiation 400 thousand, Won 247 thousand 850 dollars. Lost is shown separately at 300 thousand dollars.">
+                <div class="funnel-stage new"><span>New</span><strong>$800k</strong></div>
+                <div class="funnel-stage qualified"><span>Qualified</span><strong>$600k</strong></div>
+                <div class="funnel-stage proposal"><span>Proposal</span><strong>$500k</strong></div>
+                <div class="funnel-stage negotiation"><span>Negotiation</span><strong>$400k</strong></div>
+                <div class="funnel-stage won"><span>Won</span><strong>$248k</strong></div>
+              </div>
+              <div class="lost-outcome"><span>Lost outcome · gross value</span><strong>$300,000</strong></div>
+              <div class="sub" style="margin-top:10px">Open pipeline expected revenue is weighted separately.</div>
+            </section>
+          </div>
+          <div class="right-stack">
+            <section class="panel">
+              <div class="panel-head"><h2>Follow-ups</h2><span class="sub">2 overdue · 4 upcoming</span></div>
+              <div class="task-list">
+                <div class="task"><i class="activity-mark" style="background:var(--raspberry)"></i><div class="task-text"><strong>Send revised quote</strong><div class="task-org">Elm &amp; Iron</div></div><time class="task-date late">May 18</time></div>
+                <div class="task"><i class="activity-mark" style="background:var(--raspberry)"></i><div class="task-text"><strong>Confirm budget owner</strong><div class="task-org">Harbor &amp; Pine</div></div><time class="task-date late">May 19</time></div>
+                <div class="task"><i class="activity-mark call"></i><div class="task-text"><strong>Check in after demo</strong><div class="task-org">Kitewell Labs</div></div><time class="task-date">May 21</time></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Recent activity</h2><span class="sub">Latest first</span></div>
+              <div class="activity-list">
+                <div class="activity"><i class="activity-mark"></i><div class="activity-text"><strong>Elm &amp; Iron</strong> moved from Proposal to Negotiation</div><time class="activity-time">10:42 am</time></div>
+                <div class="activity"><i class="activity-mark call"></i><div class="activity-text">Call with <strong>Amara Cole</strong> at Northstar Works</div><time class="activity-time">Yesterday</time></div>
+                <div class="activity"><i class="activity-mark note"></i><div class="activity-text">Added a note to <strong>Pioneer Freight</strong></div><time class="activity-time">May 16</time></div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section class="screen" id="pipeline" hidden>
+        <header class="topline">
+          <div><p class="eyebrow">Sales workspace</p><h1>Pipeline</h1></div>
+          <div class="actions"><button class="period">All active deals</button><button class="primary">+ New deal</button></div>
+        </header>
+        <div class="board-summary">
+          <div><span>Open value</span><strong>$2,300,000</strong></div><div><span>Expected revenue</span><strong>$780,000</strong></div><div><span>Active deals</span><strong>8</strong></div><div style="margin-left:auto;align-self:center;color:#c4d6da;font-size:11px">Drag a deal to move stages. Reorder within a column.</div>
+        </div>
+        <div class="board-wrap"><div class="board">
+          <section class="column"><div class="column-head"><div class="column-title">New <span>2</span></div><div class="column-meta"><span>$800,000</span><span>10% default</span></div></div><article class="deal-card"><h3>Renewal planning</h3><p>Kitewell Labs</p><div class="deal-line"><b>$500,000</b><span>10%</span></div><div class="deal-foot"><span>Jun 30</span><span>AR</span></div></article><article class="deal-card"><h3>Fleet visibility</h3><p>Redwood Transit</p><div class="deal-line"><b>$300,000</b><span>10%</span></div><div class="deal-foot"><span>Jul 12</span><span>MT</span></div></article></section>
+          <section class="column qualified"><div class="column-head"><div class="column-title">Qualified <span>2</span></div><div class="column-meta"><span>$600,000</span><span>25% default</span></div></div><article class="deal-card"><h3>Warehouse rollout</h3><p>Harbor &amp; Pine</p><div class="deal-line"><b>$350,000</b><span>25%</span></div><div class="deal-foot"><span>Jun 12</span><span>AC</span></div></article><article class="deal-card"><h3>Returns workflow</h3><p>Hearthside Supply</p><div class="deal-line"><b>$250,000</b><span>25%</span></div><div class="deal-foot"><span>Jul 02</span><span>AR</span></div></article></section>
+          <section class="column proposal"><div class="column-head"><div class="column-title">Proposal <span>2</span></div><div class="column-meta"><span>$500,000</span><span>50% default</span></div></div><article class="deal-card"><h3>North America launch</h3><p>Northstar Works</p><div class="deal-line"><b>$300,000</b><span>50%</span></div><div class="deal-foot"><span>Jun 05</span><span>AC</span></div></article><article class="deal-card"><h3>Procurement refresh</h3><p>Elm &amp; Iron</p><div class="deal-line"><b>$200,000</b><span>50%</span></div><div class="deal-foot"><span>Jun 18</span><span>MT</span></div></article></section>
+          <section class="column negotiation"><div class="column-head"><div class="column-title">Negotiation <span>2</span></div><div class="column-meta"><span>$400,000</span><span>75% default</span></div></div><article class="deal-card"><h3>Operations platform</h3><p>Elm &amp; Iron</p><div class="deal-line"><b>$250,000</b><span>75%</span></div><div class="deal-foot"><span class="late-label">May 17 · Late</span><span>MT</span></div></article><article class="deal-card"><h3>Service contract</h3><p>Granite &amp; Field</p><div class="deal-line"><b>$150,000</b><span>75%</span></div><div class="deal-foot"><span>Jun 24</span><span>AR</span></div></article></section>
+          <section class="column won"><div class="column-head"><div class="column-title">Won <span>18</span></div><div class="column-meta"><span>$247,850</span><span>Closed</span></div></div><article class="deal-card"><h3>Regional dispatch</h3><p>Pioneer Freight</p><div class="deal-line"><b>$48,000</b><span>100%</span></div><div class="deal-foot"><span>Apr 29</span><span>AC</span></div></article><article class="deal-card"><h3>Network expansion</h3><p>Westward Freight</p><div class="deal-line"><b>$32,500</b><span>100%</span></div><div class="deal-foot"><span>Mar 11</span><span>AR</span></div></article><div class="sub">16 more won deals · $167,350</div></section>
+          <section class="column lost"><div class="column-head"><div class="column-title">Lost <span>2</span></div><div class="column-meta"><span>$300,000</span><span>Closed</span></div></div><article class="deal-card"><h3>Seasonal staffing</h3><p>Harbor &amp; Pine</p><div class="deal-line"><b>$200,000</b><span>0%</span></div><div class="deal-foot"><span>Feb 16</span><span>MT</span></div></article><article class="deal-card"><h3>Legacy system migration</h3><p>Hearthside Supply</p><div class="deal-line"><b>$100,000</b><span>0%</span></div><div class="deal-foot"><span>Jan 27</span><span>AC</span></div></article></section>
+        </div></div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const buttons = document.querySelectorAll("[data-view]");
+    buttons.forEach(button => button.addEventListener("click", () => {
+      const view = button.dataset.view;
+      document.querySelectorAll(".screen").forEach(screen => screen.hidden = screen.id !== view);
+      buttons.forEach(item => { item.classList.toggle("active", item === button); item.removeAttribute("aria-current"); });
+      button.setAttribute("aria-current", "page");
+    }));
+  </script>
+</body>
+</html>

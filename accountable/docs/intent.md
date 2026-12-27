@@ -33,7 +33,7 @@ Activities may relate to both a contact and a deal. They support past events and
 
 ### Sample data
 
-Accountable comes with realistic sample data, so every screen looks alive the first time it starts: organizations across several industries, contacts at every status, deals at every stage (including deals won and lost over the past months, deals expected to close in the months ahead and a few running late), and activities with some follow-ups due soon and some overdue.
+Accountable comes with realistic sample data, so every screen looks alive the first time it starts: organizations across several industries, contacts at every status, deals at every stage (including deals won and lost over the past months, deals expected to close in the months ahead and a few running late), and activities with some follow-ups due soon and some overdue. Seed the pipeline so gross value forms a clear funnel: New $800,000, Qualified $600,000, Proposal $500,000, Negotiation $400,000 and Won $247,850. Show Lost separately at $300,000. This gives $2,300,000 in open deal value and $780,000 in probability-weighted expected revenue.
 
 The MVP should comfortably support approximately 50 organizations, 100 contacts, 50 deals, and an effectively unbounded number of activities for the local SQLite database.
 
