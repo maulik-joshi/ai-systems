@@ -17,3 +17,5 @@
 - Added spec requirement-group IDs and mapped the detailed implementation phases to every spec requirement in the plan.
 - Revised soft-delete visibility so contact and deal deletion do not hide active parent records, and contact deletion does not hide deals.
 - Refined the planned feature-oriented frontend and backend structure, isolated database-specific setup, and added versioned migration and recovery requirements.
+- Implemented the local MVP foundation, seeded SQLite CRM data, FastAPI record/pipeline/dashboard APIs, React desktop UI, browser harness, reset/start scripts and passing backend, frontend and Playwright smoke tests.
+- Verified `npm test` from the workspace with isolated test data; run `npm run dev` to start the app, open `http://127.0.0.1:5173`, and run `npm run seed` to reset the selected database to sample data.
