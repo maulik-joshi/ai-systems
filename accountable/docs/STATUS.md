@@ -34,3 +34,4 @@
 - Added `npm run check`, `npm run check:quick` and `npm run format` with strict frontend/backend formatting, linting, complexity, type, secret-scanning and coverage gates; verified the full check with 33 backend, 12 frontend and 15 Playwright tests passing.
 - Added the Lefthook staged-format/lint/type/secret-scan pre-commit hook and coding-agent stop and `.env` edit-blocking hooks; verified the pre-commit pipeline, one-time stop block, and read-versus-edit `.env` behavior.
 - Moved `lefthook.yml` into the application directory and updated hook installation to load the nested configuration from the repository-root Git hook.
+- Added GitHub Actions CI on every branch push: gitleaks runs first, then Node, uv, Chrome-backed checks, and Playwright artifact upload on failure.
