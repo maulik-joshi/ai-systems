@@ -17,8 +17,12 @@ const gitleaks = (() => {
     "Packages",
   );
   if (!existsSync(packages)) return "gitleaks";
-  const packageDirectory = readdirSync(packages).find((name) => name.startsWith("Gitleaks.Gitleaks_"));
-  return packageDirectory ? join(packages, packageDirectory, "gitleaks.exe") : "gitleaks";
+  const packageDirectory = readdirSync(packages).find((name) =>
+    name.startsWith("Gitleaks.Gitleaks_"),
+  );
+  return packageDirectory
+    ? join(packages, packageDirectory, "gitleaks.exe")
+    : "gitleaks";
 })();
 
 const commands = [
