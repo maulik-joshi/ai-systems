@@ -19,7 +19,7 @@ This is the proposed complete application-owned file inventory, not a list of fi
 | `scripts/seed.mjs` | Invoke the backend reset command using uv. |
 | `docs/STATUS.md` | Append completed work and document startup, tests, reset and offline prerequisites. |
 
-Keep the course-owned `README.md` unchanged. The existing intent, spec, brand skill and selected `docs/mockups/01-forecast-desk.html` are design inputs, not application code.
+Keep the course-owned `README.md` unchanged. The current change intent, product spec, brand skill and selected `docs/mockups/01-forecast-desk.html` are design inputs, not application code.
 
 ### Backend
 
@@ -105,7 +105,7 @@ Execute the phases in order. Each phase delivers the capability described in its
 
 ### Phase 1: Foundation and test isolation
 
-**Depends on:** agreed local prerequisites and the intent/spec. **Delivers:** a startable skeleton and isolated test harness. **Primary groups:** SCOPE, ARCH-STACK, ARCH-BACKEND, ACCEPT.
+**Depends on:** agreed local prerequisites and the current change intent/product spec. **Delivers:** a startable skeleton and isolated test harness. **Primary groups:** SCOPE, ARCH-STACK, ARCH-BACKEND, ACCEPT.
 
 1. Establish the Node 24+/Python 3.12 prerequisites and offline provisioning approach for dependencies, installed Chrome and fonts; record any unresolved setup limitation before claiming offline support.
 2. Create root workspace manifests and locks, frontend Vite/TypeScript setup, FastAPI entry point, uv configuration and `.gitignore`. Select maintained table, chart and drag-and-drop libraries compatible with the accessibility and offline requirements.
@@ -178,7 +178,7 @@ Execute the phases in order. Each phase delivers the capability described in its
 
 ## Risks
 
-- **Offline provisioning:** the intent requires offline installation, setup and runtime, but package managers, Chrome and fonts need a distribution or pre-provisioned cache. Resolve and verify this explicitly; serving local fonts alone is insufficient.
+- **Offline provisioning:** the product spec requires offline installation, setup and runtime, but package managers, Chrome and fonts need a distribution or pre-provisioned cache. Resolve and verify this explicitly; serving local fonts alone is insufficient.
 - **Hidden relationships:** visibility is directional, not a general cascade. A deleted organization hides its contacts and deals; a deleted contact or deal never hides its active organization, and deleting a contact never hides its deals. Hide activities linked to hidden contacts or deals and stage events linked to hidden deals. Preserve all rows, redact a deleted primary contact from visible deal responses, and apply these rules consistently across reads, mutations and aggregates.
 - **Atomic placement:** a stage move changes order, probability, event history and possibly close snapshots together. A failed operation must not leave partial updates; closed deals remain terminal even through alternate APIs.
 - **Money and time:** half-up cents, win-time snapshots, date boundaries and timezone-aware events must agree across APIs and views. Decide and document the local-day and 12-month boundary semantics before testing.

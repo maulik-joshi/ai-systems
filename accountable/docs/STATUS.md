@@ -30,3 +30,4 @@
 - Fixed review finding: closed-stage creation now enforces the Won/Lost default probabilities while preserving manual probabilities for open-stage creation.
 - Fixed review finding: zero-value Won snapshots remain immutable in dashboard summary and monthly revenue reporting.
 - Fixed review finding: closed deals display their actual close dates in the deal list, detail view and pipeline.
+- Reorganized product documentation: made `docs/spec.md` authoritative, moved the MVP intent and plan under `docs/changes/mvp/`, and updated the repository guidance and review policy.
