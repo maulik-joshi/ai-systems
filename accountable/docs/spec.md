@@ -20,15 +20,20 @@ The app runs in Chrome and Edge without an internet connection after setup. Use 
 
 - Land on the Dashboard after startup.
 - Provide persistent navigation to Dashboard, Organizations, Contacts, Deals and Pipeline.
+- Provide one persistent, keyboard-accessible light/dark mode toggle in the shared app shell so it is available on every page. Give the control a clear text and ARIA label.
+- Use light mode as the default. Remember the user's choice in `localStorage` for the current browser profile; do not follow the device's color-scheme setting.
 - Use clear page titles, concise action labels, and an obvious primary action for adding a record.
 - On desktop, keep navigation and content within a restrained, consistent layout. Do not design a phone layout for this MVP.
 - Use Instrument Sans for headings and body text, Instrument Serif sparingly for an accent, and JetBrains Mono for numbers and identifiers.
 
 ### Brand system [BRAND]
 
-- Use a light page background (`#F0F4F5`) with white, rounded panels and cards; avoid panel outlines and one-edge borders.
-- Use Midnight (`#073B4C`) for text on light surfaces. Use Sea Green (`#06D6A0`) for primary actions, Marigold (`#FFC145`) and Coral (`#F78C6B`) as supporting accents. Darken bright accent colors where needed for readable small text.
+- Define colors as shared light and dark mode tokens. Do not scatter theme-specific overrides through feature components.
+- In light mode, use a page background of `#F0F4F5` with white, rounded panels and cards. In dark mode, use a page background of `#04232E` with black panels and cards. Avoid panel outlines and one-edge borders in both modes.
+- Use Midnight (`#073B4C`) for ink on light surfaces and Sea Mist (`#CDD8DB`) for ink on dark surfaces. Use Sea Green (`#06D6A0`) for primary actions, Marigold (`#FFC145`) and Coral (`#F78C6B`) as supporting accents. Darken bright accent colors where needed for readable small text on light backgrounds and lighten them where needed on dark backgrounds.
 - Use Cerulean (`#118AB2`, white text) for information and Raspberry (`#EF476F`, white text) for alerts. Use the brand colors consistently across charts and pipeline stages; never use color alone to communicate meaning.
+- Preserve the same semantic colors and visible labels in both modes. Text and UI graphics must meet WCAG 2.2 AA contrast targets: 4.5:1 for normal text and 3:1 for large text and UI graphics.
+- Charts, dialogs, messages and empty states must use the active mode's tokens and remain readable.
 - Keep gradients rare. Format every monetary amount with its USD currency symbol.
 - Keep interface copy plain and businesslike, with short labels and no exclamation marks.
 
@@ -81,14 +86,14 @@ A contact has a name, email, phone, job title, organization and status (`lead`, 
 
 A deal has a name, organization, required primary-contact reference, stage, USD value, probability of close and expected or actual close date. On creation or when changing the primary contact or organization, require an active primary contact belonging to the selected organization. If that contact is later deleted, preserve the required stored reference while redacting the contact in responses; allow unrelated edits and stage changes, or selection of an active replacement. Deal stages and default probabilities are:
 
-| Deal stage | Default probability |
-| --- | ---: |
-| New | 10% |
-| Qualified | 25% |
-| Proposal | 50% |
-| Negotiation | 75% |
-| Won | 100% |
-| Lost | 0% |
+| Deal stage  | Default probability |
+| ----------- | ------------------: |
+| New         |                 10% |
+| Qualified   |                 25% |
+| Proposal    |                 50% |
+| Negotiation |                 75% |
+| Won         |                100% |
+| Lost        |                  0% |
 
 - Creating a deal in a stage initializes its probability to that stage's default.
 - Moving a deal to a different stage replaces its probability with the new stage's default, including after a manual probability edit.
@@ -133,8 +138,8 @@ Group backend schemas, services and queries by product feature. Keep persistence
 
 Organize the frontend by shared application infrastructure and product feature:
 
-- **App shell and routing:** persistent navigation, page titles, shared loading/error states, and routes for Dashboard, each record list and record detail, and Pipeline.
-- **Shared UI:** searchable/sortable tables, labeled form controls, validation messages, confirmation dialogs, status and stage labels, money/date formatting, empty states and accessible buttons/menus.
+- **App shell and routing:** persistent navigation, page titles, the keyboard-accessible light/dark mode toggle and its `localStorage` preference, shared loading/error states, and routes for Dashboard, each record list and record detail, and Pipeline.
+- **Shared UI:** searchable/sortable tables, labeled form controls, validation messages, confirmation dialogs, status and stage labels, money/date formatting, empty states and accessible buttons/menus. Shared components consume the active color tokens so charts, dialogs and messages follow the selected mode.
 - **API client and types:** typed request/response contracts, query serialization, and common error handling. Feature screens call the API client rather than making ad hoc requests.
 - **Dashboard feature:** summary metrics, monthly line chart, gross-value stage funnel, pipeline summary, recent activity and follow-up lists.
 - **Organizations feature:** organization table, create/edit form, detail view, and linked contacts/deals.
@@ -176,14 +181,14 @@ The deal's primary-contact foreign key remains non-null in storage after contact
 
 Expose REST-style JSON endpoints under `/api`. Use explicit request and response models; return the persisted representation after a successful mutation. Use a consistent error shape with a readable message and field details for validation failures: return 404 for missing or hidden records, 422 for invalid fields or references, and 409 for an illegal transition from a closed stage.
 
-| Area | Endpoints and behavior |
-| --- | --- |
-| Dashboard | `GET /api/dashboard` returns 12-month wins/revenue, open-pipeline value and expected revenue, gross current-stage totals, recent activity and upcoming/overdue follow-ups. |
-| Organizations | `GET/POST /api/organizations`, `GET/PATCH/DELETE /api/organizations/{id}`; list supports search and stable sorting. `DELETE` sets `deleted_at` and hides dependent records. |
-| Contacts | `GET/POST /api/contacts`, `GET/PATCH/DELETE /api/contacts/{id}`; list supports search, status filter and stable sorting. `DELETE` sets `deleted_at` and hides the contact and linked activities, but not its organization or deals. |
-| Deals | `GET/POST /api/deals`, `GET/PATCH/DELETE /api/deals/{id}`; list supports search and stable sorting. `DELETE` soft-deletes and hides linked activities. Creating directly in Won or Lost initializes its actual close date; Won also captures the initial value and win time. |
-| Pipeline | `GET /api/pipeline` returns visible deals grouped in fixed stage order with counts, gross value and open-stage expected revenue. `PATCH /api/deals/{id}/stage` changes stage and target position atomically; `PATCH /api/deals/{id}/position` reorders within the same stage. |
-| Activities | `GET/POST /api/activities`, `GET/PATCH/DELETE /api/activities/{id}`, and `PATCH /api/activities/{id}/completion` manage visible activities and follow-up completion. Timelines combine activity rows with stage-change events. |
+| Area          | Endpoints and behavior                                                                                                                                                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard     | `GET /api/dashboard` returns 12-month wins/revenue, open-pipeline value and expected revenue, gross current-stage totals, recent activity and upcoming/overdue follow-ups.                                                                                                    |
+| Organizations | `GET/POST /api/organizations`, `GET/PATCH/DELETE /api/organizations/{id}`; list supports search and stable sorting. `DELETE` sets `deleted_at` and hides dependent records.                                                                                                   |
+| Contacts      | `GET/POST /api/contacts`, `GET/PATCH/DELETE /api/contacts/{id}`; list supports search, status filter and stable sorting. `DELETE` sets `deleted_at` and hides the contact and linked activities, but not its organization or deals.                                           |
+| Deals         | `GET/POST /api/deals`, `GET/PATCH/DELETE /api/deals/{id}`; list supports search and stable sorting. `DELETE` soft-deletes and hides linked activities. Creating directly in Won or Lost initializes its actual close date; Won also captures the initial value and win time.  |
+| Pipeline      | `GET /api/pipeline` returns visible deals grouped in fixed stage order with counts, gross value and open-stage expected revenue. `PATCH /api/deals/{id}/stage` changes stage and target position atomically; `PATCH /api/deals/{id}/position` reorders within the same stage. |
+| Activities    | `GET/POST /api/activities`, `GET/PATCH/DELETE /api/activities/{id}`, and `PATCH /api/activities/{id}/completion` manage visible activities and follow-up completion. Timelines combine activity rows with stage-change events.                                                |
 
 Use pagination for unbounded activity/timeline results; apply search, status and sort filters in the backend, with a stable identifier as a final sort key. The generic deal update endpoint must not change stage or board position; those changes go through the dedicated pipeline operations. Do not return hidden entities or their details; aggregate visible deals even if their primary contact is deleted. Validate new or changed references on writes, including that a deal's active primary contact belongs to its organization.
 
@@ -210,8 +215,11 @@ Manual probability edits are accepted only within 0-100 and remain in effect unt
 - Test clean schema creation and versioned upgrades from an older populated database, including repeated startup, preservation of relationships/history and failure handling without reseeding.
 - End-to-end test adding, searching, editing and deleting records; contact status filters; detail timelines; activity/follow-up flows; and all Dashboard sections.
 - End-to-end test moving and reordering cards, adding a deal to a column, refreshing to confirm position and stage persistence, and verifying probability and totals update immediately.
+- End-to-end test the light/dark mode toggle and verify that the selected mode remains active after a browser reload.
 - Verify the seed command restores sample data and all changes survive refresh and restart.
 - Use the app end to end in Chrome or Edge. Check each screen visually against this brand direction and confirm there are no browser-console errors.
+- Save dashboard and pipeline screenshots in both modes under `docs/changes/dark-mode/` as `dashboard-light.png`, `dashboard-dark.png`, `pipeline-light.png` and `pipeline-dark.png`.
+- Confirm light mode is visually unchanged apart from the mode toggle.
 - `npm test` runs the frontend unit tests, backend tests and browser end-to-end tests, using a test database that does not alter the user's data.
 
 ## Selected mockup [MOCKUP]
