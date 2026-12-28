@@ -38,3 +38,4 @@
 - Added `docs/IMPROVE.md` and the Deploy instruction in `AGENTS.md` to improve the harness after review fixes and before merging.
 - Added the dark-mode change intent with shell-toggle, WCAG 2.2 AA, localStorage and screenshot clarifications.
 - Updated the authoritative product spec for the merged dark-mode behavior, tokenized surfaces, contrast targets and acceptance evidence.
+- Wrote the phased dark-mode implementation plan covering tokenization, theme persistence, risks and unit/end-to-end proof.
