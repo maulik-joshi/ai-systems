@@ -31,3 +31,4 @@
 - Fixed review finding: zero-value Won snapshots remain immutable in dashboard summary and monthly revenue reporting.
 - Fixed review finding: closed deals display their actual close dates in the deal list, detail view and pipeline.
 - Reorganized product documentation: made `docs/spec.md` authoritative, moved the MVP intent and plan under `docs/changes/mvp/`, and updated the repository guidance and review policy.
+- Added `npm run check`, `npm run check:quick` and `npm run format` with strict frontend/backend formatting, linting, complexity, type, secret-scanning and coverage gates; verified the full check with 33 backend, 12 frontend and 15 Playwright tests passing.

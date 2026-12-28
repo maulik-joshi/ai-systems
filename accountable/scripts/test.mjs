@@ -5,9 +5,10 @@ const run = (command, args) => {
   return child.status === 0 ? 0 : (child.status ?? 1);
 };
 
+const quick = process.argv.includes("--quick");
 const uv = process.platform === "win32" ? "uv.exe" : "uv";
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-let status = run(uv, ["run", "pytest"]);
-if (status === 0) status = run(npm, ["run", "test", "-w", "accountable-frontend"]);
-if (status === 0) status = run(npm, ["exec", "playwright", "test"]);
+let status = run(uv, ["run", "pytest", "--cov=backend", "--cov-report=term-missing", "--cov-fail-under=80"]);
+if (status === 0) status = run(npm, ["run", "test", "-w", "accountable-frontend", "--", "--coverage"]);
+if (status === 0 && !quick) status = run(npm, ["exec", "playwright", "test"]);
 process.exit(status);
