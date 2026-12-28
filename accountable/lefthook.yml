@@ -1,0 +1,15 @@
+pre-commit:
+  parallel: false
+  commands:
+    format-staged:
+      root: accountable/
+      run: node scripts/format-staged.mjs
+    lint:
+      root: accountable/
+      run: npm exec eslint -- frontend/src && uv run ruff check backend
+    types:
+      root: accountable/
+      run: npm exec tsc -- -b frontend/tsconfig.json && uv run ty check backend
+    gitleaks:
+      root: accountable/
+      run: node scripts/gitleaks.mjs

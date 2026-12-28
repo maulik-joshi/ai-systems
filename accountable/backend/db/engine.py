@@ -6,6 +6,7 @@ import backend.db.sqlite  # noqa: F401
 
 engine: Engine | None = None
 
+
 def get_engine() -> Engine:
     global engine
     if engine is None:
@@ -13,6 +14,7 @@ def get_engine() -> Engine:
         path.parent.mkdir(parents=True, exist_ok=True)
         engine = create_engine(f"sqlite:///{path}", future=True)
     return engine
+
 
 @contextmanager
 def transaction():

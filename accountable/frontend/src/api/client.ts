@@ -1,26 +1,46 @@
-const API="/api";
+const API = "/api";
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-async function request<T>(path:string,options:RequestInit={}):Promise<T>{
-  const response=await fetch(API+path,{...options,headers:{"Content-Type":"application/json",...options.headers}});
-  if(!response.ok){
-    let message="Request failed";
-    try{
-      const body=await response.json();
-      message=typeof body.detail==="string"?body.detail:Array.isArray(body.detail)?body.detail.map((item:{msg?:string})=>item.msg).filter(Boolean).join("; "):message;
-    }catch{}
-    throw new ApiError(message,response.status);
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(API + path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
+  });
+  if (!response.ok) {
+    let message = "Request failed";
+    try {
+      const body = await response.json();
+      message =
+        typeof body.detail === "string"
+          ? body.detail
+          : Array.isArray(body.detail)
+            ? body.detail
+                .map((item: { msg?: string }) => item.msg)
+                .filter(Boolean)
+                .join("; ")
+            : message;
+    } catch (error: unknown) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    throw new ApiError(message, response.status);
   }
-  return response.status===204?null as T:response.json() as Promise<T>;
+  return response.status === 204
+    ? (null as T)
+    : (response.json() as Promise<T>);
 }
-export const api={
-  get:<T=unknown>(path:string)=>request<T>(path),
-  post:<T=unknown>(path:string,body:unknown)=>request<T>(path,{method:"POST",body:JSON.stringify(body)}),
-  put:<T=unknown>(path:string,body:unknown)=>request<T>(path,{method:"PUT",body:JSON.stringify(body)}),
-  delete:<T=unknown>(path:string)=>request<T>(path,{method:"DELETE"})
+export const api = {
+  get: <T = unknown>(path: string) => request<T>(path),
+  post: <T = unknown>(path: string, body: unknown) =>
+    request<T>(path, { method: "POST", body: JSON.stringify(body) }),
+  put: <T = unknown>(path: string, body: unknown) =>
+    request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  delete: <T = unknown>(path: string) => request<T>(path, { method: "DELETE" }),
 };

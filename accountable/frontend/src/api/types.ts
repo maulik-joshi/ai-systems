@@ -1,4 +1,5 @@
-export type DealStage = "New" | "Qualified" | "Proposal" | "Negotiation" | "Won" | "Lost";
+export type DealStage =
+  "New" | "Qualified" | "Proposal" | "Negotiation" | "Won" | "Lost";
 export type ContactStatus = "lead" | "qualified" | "customer";
 
 export interface Organization {
@@ -87,6 +88,10 @@ export interface DashboardData {
   months: { month: string; revenue_cents: number; deals: number }[];
   pipeline: Record<DealStage, StageSummary>;
   lost_gross_cents: number;
-  recent: (Activity & { kind: "activity" | "stage" })[];
+  recent: (Activity & {
+    kind: "activity" | "stage";
+    prior_stage?: string;
+    new_stage?: string;
+  })[];
   followups: (Activity & { overdue: boolean })[];
 }
