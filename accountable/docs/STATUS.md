@@ -36,3 +36,4 @@
 - Moved `lefthook.yml` into the application directory and updated hook installation to load the nested configuration from the repository-root Git hook.
 - Added GitHub Actions CI on every branch push: gitleaks runs first, then Node, uv, Chrome-backed checks, and Playwright artifact upload on failure.
 - Added `docs/IMPROVE.md` and the Deploy instruction in `AGENTS.md` to improve the harness after review fixes and before merging.
+- Added the dark-mode change intent with shell-toggle, WCAG 2.2 AA, localStorage and screenshot clarifications.
