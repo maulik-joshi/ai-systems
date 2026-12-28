@@ -46,6 +46,27 @@ def test_closed_stages_are_terminal_but_can_be_reordered(client):
     assert client.get(f"/api/deals/{other['id']}").status_code==200
 
 
+def test_documented_patch_routes_cover_updates_stage_position_and_completion(client):
+    org=create_organization(client)
+    contact=create_contact(client,org["id"])
+    deal=create_deal(client,org["id"],contact["id"])
+    updated=client.patch(
+        f"/api/deals/{deal['id']}",
+        json={"name":"Patched deal","organization_id":org["id"],"primary_contact_id":contact["id"],"stage":"New","value_cents":10000},
+    )
+    assert updated.status_code==200 and updated.json()["name"]=="Patched deal"
+    moved=client.patch(f"/api/deals/{deal['id']}/stage",json={"stage":"Proposal","position":0})
+    assert moved.status_code==200 and moved.json()["stage"]=="Proposal"
+    reordered=client.patch(f"/api/deals/{deal['id']}/position",json={"position":0})
+    assert reordered.status_code==200 and reordered.json()["stage"]=="Proposal"
+    activity=client.post(
+        "/api/activities",
+        json={"type":"note","description":"Follow up","event_time":"2026-02-03T12:00:00Z","deal_id":deal["id"],"follow_up_date":"2026-02-04"},
+    ).json()
+    completed=client.patch(f"/api/activities/{activity['id']}/completion")
+    assert completed.status_code==200 and completed.json()["follow_up_done_at"]
+
+
 def test_placement_failure_rolls_back_order_stage_probability_and_events(client,monkeypatch):
     import backend.main as main
     org=create_organization(client)

@@ -103,6 +103,30 @@ def visible_deal_row(c, did):
     r=c.execute(select(deals).join(organizations, organizations.c.id==deals.c.organization_id).where(deals.c.id==did, visible_deal())).mappings().first()
     return r
 
+def require_visible_org(c, oid):
+    row=c.execute(select(organizations).where(organizations.c.id==oid)).mappings().first()
+    if row is None:
+        validation("Organization does not exist")
+    if row["deleted_at"] is not None:
+        not_found("Organization")
+    return row
+
+def require_visible_contact(c, cid):
+    row=c.execute(select(contacts).where(contacts.c.id==cid)).mappings().first()
+    if row is None:
+        validation("Contact does not exist")
+    if not visible_contact_row(c, cid):
+        not_found("Contact")
+    return row
+
+def require_visible_deal(c, did):
+    row=c.execute(select(deals).where(deals.c.id==did)).mappings().first()
+    if row is None:
+        validation("Deal does not exist")
+    if not visible_deal_row(c, did):
+        not_found("Deal")
+    return row
+
 def org_dict(r):
     return dict(r) if r else None
 
@@ -165,7 +189,7 @@ def contacts_list(search:str="",status:str="",sort:str="name",order:str="asc"):
 def contacts_create(body:ContactIn):
     if body.status not in ("lead","qualified","customer"): validation("Invalid contact status")
     with get_engine().begin() as c:
-        if not visible_org_row(c,body.organization_id): validation("Organization is not active")
+        require_visible_org(c, body.organization_id)
         r=c.execute(contacts.insert().values(name=body.name,email=body.email,phone=body.phone,job_title=body.job_title,organization_id=body.organization_id,status=body.status,created_at=now(),updated_at=now()))
         cid=r.inserted_primary_key[0]
         return dict(c.execute(select(contacts).where(contacts.c.id==cid)).mappings().first())
@@ -180,12 +204,13 @@ def contact_detail(cid:int):
         timeline=timeline_for(c,contact_id=cid)
         return {"contact":d,"deals":deals_visible,"timeline":timeline}
 
+@app.patch("/api/contacts/{cid}")
 @app.put("/api/contacts/{cid}")
 def contacts_update(cid:int,body:ContactIn):
     if body.status not in ("lead","qualified","customer"): validation("Invalid contact status")
     with get_engine().begin() as c:
         if not visible_contact_row(c,cid): not_found("Contact")
-        if not visible_org_row(c,body.organization_id): validation("Organization is not active")
+        require_visible_org(c, body.organization_id)
         c.execute(update(contacts).where(contacts.c.id==cid).values(name=body.name,email=body.email,phone=body.phone,job_title=body.job_title,organization_id=body.organization_id,status=body.status,updated_at=now()))
         return dict(c.execute(select(contacts).where(contacts.c.id==cid)).mappings().first())
 
@@ -219,11 +244,13 @@ def deals_list(search:str="",sort:str="name",order:str="asc"):
 def deals_create(body:DealIn):
     if body.stage not in STAGES: validation("Invalid stage")
     with get_engine().begin() as c:
-        if not visible_org_row(c,body.organization_id): validation("Organization is not active")
+        require_visible_org(c, body.organization_id)
         cr=visible_contact_row(c,body.primary_contact_id)
+        if cr is None:
+            require_visible_contact(c, body.primary_contact_id)
         if not cr or cr["organization_id"]!=body.organization_id: validation("Primary contact must belong to the organization")
         position=c.execute(select(func.count()).select_from(deals.join(organizations,organizations.c.id==deals.c.organization_id)).where(deals.c.stage==body.stage,visible_deal())).scalar_one()
-        probability=body.probability if body.probability is not None else DEFAULTS[body.stage]
+        probability=DEFAULTS[body.stage] if body.stage in ("Won", "Lost") or body.probability is None else body.probability
         vals=dict(name=body.name,organization_id=body.organization_id,primary_contact_id=body.primary_contact_id,stage=body.stage,value_cents=body.value_cents,probability=probability,expected_close_date=body.expected_close_date,position=position,created_at=now(),updated_at=now())
         if body.stage in ("Won","Lost"):
             vals["actual_close_date"]=now().date()
@@ -240,6 +267,7 @@ def deal_detail(did:int):
         if not r:not_found("Deal")
         return {"deal":deal_response(c,r),"timeline":timeline_for(c,deal_id=did)}
 
+@app.patch("/api/deals/{did}")
 @app.put("/api/deals/{did}")
 def deals_update(did:int,body:DealUpdate):
     if body.stage not in STAGES: validation("Invalid stage")
@@ -247,14 +275,16 @@ def deals_update(did:int,body:DealUpdate):
         r=visible_deal_row(c,did)
         if not r:not_found("Deal")
         if body.stage!=r["stage"]: conflict("Use the pipeline placement operation to change stage")
-        if not visible_org_row(c,body.organization_id): validation("Organization is not active")
+        require_visible_org(c, body.organization_id)
         target_contact_id=body.primary_contact_id or r["primary_contact_id"]
         cr=visible_contact_row(c,target_contact_id)
         if cr and cr["organization_id"]!=body.organization_id: validation("Primary contact must belong to the organization")
         if not cr:
             old_contact_id=r["primary_contact_id"]
             if body.organization_id != r["organization_id"] or target_contact_id != old_contact_id:
-                validation("Primary contact is not active")
+                if c.execute(select(contacts.c.id).where(contacts.c.id==target_contact_id)).scalar_one_or_none() is not None:
+                    not_found("Contact")
+                validation("Primary contact does not exist")
         probability=r["probability"] if body.probability is None else body.probability
         c.execute(update(deals).where(deals.c.id==did).values(name=body.name,organization_id=body.organization_id,primary_contact_id=target_contact_id,value_cents=body.value_cents,probability=probability,expected_close_date=body.expected_close_date,updated_at=now()))
         rr=visible_deal_row(c,did)
@@ -306,6 +336,19 @@ def pipeline_move(did:int,body:PlacementIn):
             c.execute(deal_stage_events.insert().values(deal_id=did,prior_stage=old_stage,new_stage=body.stage,event_time=now()))
         rr=visible_deal_row(c,did)
         return deal_response(c,rr)
+
+@app.patch("/api/deals/{did}/stage")
+def pipeline_stage_move(did:int, body:PlacementIn):
+    return pipeline_move(did, body)
+
+class PositionIn(BaseModel):
+    position: int=Field(ge=0)
+
+@app.patch("/api/deals/{did}/position")
+def pipeline_position_move(did:int, body:PositionIn):
+    with get_engine().connect() as c:
+        deal=require_visible_deal(c, did)
+    return pipeline_move(did, PlacementIn(stage=deal["stage"], position=body.position))
 
 @app.get("/api/pipeline")
 def pipeline():
@@ -371,8 +414,12 @@ def activities_list(contact_id:Optional[int]=None,deal_id:Optional[int]=None,pag
     if contact_id is None and deal_id is None:
         validation("A contact or deal is required for a timeline")
     with get_engine().connect() as c:
-        if contact_id:return timeline_for(c,contact_id=contact_id,page=page,page_size=page_size)
-        if deal_id:return timeline_for(c,deal_id=deal_id,page=page,page_size=page_size)
+        if contact_id:
+            require_visible_contact(c, contact_id)
+            return timeline_for(c,contact_id=contact_id,page=page,page_size=page_size)
+        if deal_id:
+            require_visible_deal(c, deal_id)
+            return timeline_for(c,deal_id=deal_id,page=page,page_size=page_size)
         return []
 
 @app.post("/api/activities",status_code=201)
@@ -380,13 +427,14 @@ def activities_create(body:ActivityIn):
     if body.type not in ("note","call","email"):validation("Invalid activity type")
     if not body.contact_id and not body.deal_id:validation("Activity requires a contact or deal")
     with get_engine().begin() as c:
-        if body.contact_id and not visible_contact_row(c,body.contact_id):validation("Contact is not active")
-        if body.deal_id and not visible_deal_row(c,body.deal_id):validation("Deal is not active")
+        if body.contact_id: require_visible_contact(c, body.contact_id)
+        if body.deal_id: require_visible_deal(c, body.deal_id)
         r=c.execute(activities.insert().values(type=body.type,description=body.description,event_time=body.event_time,contact_id=body.contact_id,deal_id=body.deal_id,follow_up_date=body.follow_up_date,created_at=now(),updated_at=now()))
         aid=r.inserted_primary_key[0]
         rr=c.execute(select(activities).where(activities.c.id==aid)).mappings().first()
         return dict(rr)
 
+@app.patch("/api/activities/{aid}")
 @app.put("/api/activities/{aid}")
 def activities_update(aid:int,body:ActivityIn):
     if body.type not in ("note","call","email"):validation("Invalid activity type")
@@ -394,8 +442,8 @@ def activities_update(aid:int,body:ActivityIn):
     with get_engine().begin() as c:
         r=c.execute(select(activities).where(activities.c.id==aid)).mappings().first()
         if not r or not activity_visible(c,r):not_found("Activity")
-        if body.contact_id and not visible_contact_row(c,body.contact_id):validation("Contact is not active")
-        if body.deal_id and not visible_deal_row(c,body.deal_id):validation("Deal is not active")
+        if body.contact_id: require_visible_contact(c, body.contact_id)
+        if body.deal_id: require_visible_deal(c, body.deal_id)
         c.execute(update(activities).where(activities.c.id==aid).values(type=body.type,description=body.description,event_time=body.event_time,contact_id=body.contact_id,deal_id=body.deal_id,follow_up_date=body.follow_up_date,updated_at=now()))
         return dict(c.execute(select(activities).where(activities.c.id==aid)).mappings().first())
 
@@ -414,6 +462,7 @@ def activities_delete(aid:int):
         c.execute(sqldel(activities).where(activities.c.id==aid))
         return {"deleted":True}
 
+@app.patch("/api/activities/{aid}/completion")
 @app.post("/api/activities/{aid}/complete")
 def activities_complete(aid:int):
     with get_engine().begin() as c:
@@ -439,7 +488,7 @@ def dashboard():
             start_year-=1
         first_month=date(start_year,start_month,1)
         won_rows=[r for r in won_rows if r["won_at"] and r["won_at"].date()>=first_month]
-        won_revenue=sum(r["won_value_cents"] or r["value_cents"] for r in won_rows)
+        won_revenue=sum(r["won_value_cents"] if r["won_value_cents"] is not None else r["value_cents"] for r in won_rows)
         recent=[]
         timeline_rows=c.execute(select(deal_stage_events).join(deals,deals.c.id==deal_stage_events.c.deal_id).join(organizations,organizations.c.id==deals.c.organization_id).where(visible_deal()).order_by(deal_stage_events.c.event_time.desc()).limit(10)).mappings()
         for r in timeline_rows:
@@ -474,6 +523,6 @@ def dashboard():
                 bucket=won_at.date().replace(day=1)
                 for m in months:
                     if m["month"]==bucket.isoformat():
-                        m["revenue_cents"]+=r["won_value_cents"] or r["value_cents"]
+                        m["revenue_cents"]+=r["won_value_cents"] if r["won_value_cents"] is not None else r["value_cents"]
                         m["deals"]+=1
         return {"summary":{"won_count":len(won_rows),"won_revenue_cents":won_revenue,"open_gross_cents":open_gross,"open_expected_cents":open_expected},"months":months,"pipeline":pipeline_data["stages"],"lost_gross_cents":pipeline_data["lost_gross_cents"],"recent":recent,"followups":followups}

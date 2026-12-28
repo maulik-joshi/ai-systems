@@ -55,8 +55,8 @@ def test_deal_validation_and_stage_probability_independence(client):
 def test_create_won_lost_and_closed_contact_reference(client):
     org=create_organization(client)
     contact=create_contact(client,org["id"])
-    won=create_deal(client,org["id"],contact["id"],stage="Won",value_cents=5123)
-    lost=create_deal(client,org["id"],contact["id"],stage="Lost")
+    won=create_deal(client,org["id"],contact["id"],stage="Won",value_cents=5123,probability=42)
+    lost=create_deal(client,org["id"],contact["id"],stage="Lost",probability=77)
     assert won["probability"]==100 and won["won_value_cents"]==5123 and won["actual_close_date"]
     assert lost["probability"]==0 and lost["actual_close_date"]
     assert client.delete(f"/api/contacts/{contact['id']}").status_code==200
@@ -66,4 +66,4 @@ def test_create_won_lost_and_closed_contact_reference(client):
     edit={"name":"Renamed","organization_id":org["id"],"primary_contact_id":contact["id"],"stage":"Won","value_cents":6000}
     assert client.put(f"/api/deals/{won['id']}",json=edit).status_code==200
     edit["organization_id"]=create_organization(client,"Changed organization")["id"]
-    assert client.put(f"/api/deals/{won['id']}",json=edit).status_code==422
+    assert client.put(f"/api/deals/{won['id']}",json=edit).status_code==404

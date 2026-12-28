@@ -29,6 +29,19 @@ def test_dashboard_wins_use_immutable_snapshot_monthly(client):
     assert all(len(month["month"])==10 for month in dashboard["months"])
 
 
+def test_dashboard_preserves_zero_value_win_snapshot(client):
+    org=create_organization(client)
+    contact=create_contact(client,org["id"])
+    deal=create_deal(client,org["id"],contact["id"],value_cents=0)
+    before=client.get("/api/dashboard").json()
+    assert client.put(f"/api/pipeline/deals/{deal['id']}/placement",json={"stage":"Won","position":18}).status_code==200
+    update={"name":deal["name"],"organization_id":org["id"],"primary_contact_id":contact["id"],"stage":"Won","value_cents":10000}
+    assert client.put(f"/api/deals/{deal['id']}",json=update).status_code==200
+    dashboard=client.get("/api/dashboard").json()
+    assert dashboard["summary"]["won_revenue_cents"]==before["summary"]["won_revenue_cents"]
+    assert sum(month["revenue_cents"] for month in dashboard["months"])==sum(month["revenue_cents"] for month in before["months"])
+
+
 def test_dashboard_visibility_and_recent_stage_event(client):
     org=create_organization(client)
     contact=create_contact(client,org["id"])
