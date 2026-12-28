@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { Dashboard } from "../../App";
+import App, { Dashboard } from "../../App";
 import { mockApi } from "../../test/mockApi";
 import type { DealStage, StageSummary } from "../../api/types";
 
@@ -54,6 +54,45 @@ function dashboardFixture() {
 }
 
 describe("dashboard", () => {
+  it("defaults to light mode, restores valid storage and exposes an accessible toggle", async () => {
+    const fetchMock = mockApi({
+      "GET /api/dashboard": dashboardFixture(),
+    });
+    window.localStorage.setItem("accountable-theme", "dark");
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("$2,300,000")).toBeInTheDocument();
+    const app = document.querySelector(".app");
+    expect(app).toHaveAttribute("data-theme", "dark");
+    const toggle = screen.getByRole("button", { name: "Switch to light mode" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
+    expect(app).toHaveAttribute("data-theme", "light");
+    expect(window.localStorage.getItem("accountable-theme")).toBe("light");
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it("falls back to light mode for unsupported storage", async () => {
+    window.localStorage.setItem("accountable-theme", "sepia");
+    mockApi({ "GET /api/dashboard": dashboardFixture() });
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("$2,300,000")).toBeInTheDocument();
+    expect(document.querySelector(".app")).toHaveAttribute(
+      "data-theme",
+      "light",
+    );
+    expect(
+      screen.getByRole("button", { name: "Switch to dark mode" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("separates gross pipeline, expected revenue and Lost and completes a follow-up", async () => {
     const fetchMock = mockApi({
       "GET /api/dashboard": dashboardFixture(),

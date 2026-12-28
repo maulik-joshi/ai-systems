@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   Link,
@@ -43,6 +49,56 @@ type ContactDetailData = {
 };
 type DealDetailData = { deal: Deal };
 type EditableRow = { id: number };
+export type Theme = "light" | "dark";
+const THEME_STORAGE_KEY = "accountable-theme";
+const themeColors = {
+  light: {
+    grid: "#e8eef0",
+    muted: "#687d84",
+    revenue: "#05694f",
+    deals: "#118ab2",
+  },
+  dark: {
+    grid: "#1b4652",
+    muted: "#9bb0b5",
+    revenue: "#56e6b9",
+    deals: "#55b7dc",
+  },
+} as const;
+type ThemeContextValue = {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  colors: (typeof themeColors)[Theme];
+};
+const ThemeContext = createContext<ThemeContextValue>({
+  theme: "light",
+  setTheme: () => undefined,
+  colors: themeColors.light,
+});
+
+function readTheme(): Theme {
+  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+  return stored === "dark" || stored === "light" ? stored : "light";
+}
+
+function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<Theme>(readTheme);
+  const setTheme = useCallback((next: Theme) => {
+    setThemeState(next);
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  }, []);
+  return (
+    <ThemeContext.Provider
+      value={{ theme, setTheme, colors: themeColors[theme] }}
+    >
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+
+function useTheme() {
+  return useContext(ThemeContext);
+}
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -76,8 +132,9 @@ const displayedCloseDate = (deal: {
     : deal.expected_close_date;
 
 function Shell() {
+  const { theme, setTheme } = useTheme();
   return (
-    <div className="app">
+    <div className="app" data-theme={theme}>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">a</span>Accountable
@@ -92,6 +149,16 @@ function Shell() {
           <NavLink to="/deals">Deals</NavLink>
           <NavLink to="/pipeline">Pipeline</NavLink>
         </nav>
+        <button
+          className="theme-toggle"
+          type="button"
+          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+          aria-pressed={theme === "dark"}
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+        >
+          <span aria-hidden="true">{theme === "light" ? "◐" : "☼"}</span>
+          {theme === "light" ? "Dark mode" : "Light mode"}
+        </button>
         <div className="side-note">
           <strong>One good next step</strong>Keep the forecast honest. Move a
           deal when the conversation changes.
@@ -154,6 +221,7 @@ function PageHead({
 }
 
 export function Dashboard() {
+  const { colors } = useTheme();
   const { data, error, loading, reload } = useLoad<DashboardData>("/dashboard");
   if (loading) return <div className="feedback">Loading dashboard</div>;
   if (error) return <div className="feedback error">{error}</div>;
@@ -249,12 +317,12 @@ export function Dashboard() {
                     margin={{ top: 8, right: 8, bottom: 0, left: 8 }}
                     aria-label="Monthly revenue and deals won"
                   >
-                    <CartesianGrid stroke="#e8eef0" vertical={false} />
+                    <CartesianGrid stroke={colors.grid} vertical={false} />
                     <XAxis
                       dataKey="month"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 10, fill: "#687d84" }}
+                      tick={{ fontSize: 10, fill: colors.muted }}
                     />
                     <YAxis
                       yAxisId="money"
@@ -266,7 +334,7 @@ export function Dashboard() {
                       }
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 10, fill: "#687d84" }}
+                      tick={{ fontSize: 10, fill: colors.muted }}
                     />
                     <YAxis
                       yAxisId="count"
@@ -275,9 +343,14 @@ export function Dashboard() {
                       allowDecimals={false}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 10, fill: "#687d84" }}
+                      tick={{ fontSize: 10, fill: colors.muted }}
                     />
                     <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--panel)",
+                        border: 0,
+                        color: "var(--ink)",
+                      }}
                       formatter={(value, name) =>
                         name === "Revenue won"
                           ? money(Number(value) * 100)
@@ -289,7 +362,7 @@ export function Dashboard() {
                       type="monotone"
                       dataKey="revenue"
                       name="Revenue won"
-                      stroke="#05694f"
+                      stroke={colors.revenue}
                       strokeWidth={3}
                       dot={{ r: 3 }}
                     />
@@ -298,7 +371,7 @@ export function Dashboard() {
                       type="monotone"
                       dataKey="deals"
                       name="Deals won"
-                      stroke="#118ab2"
+                      stroke={colors.deals}
                       strokeWidth={2}
                       strokeDasharray="5 5"
                       dot={false}
@@ -1797,5 +1870,9 @@ export function Timeline({
 }
 
 export default function App() {
-  return <Shell />;
+  return (
+    <ThemeProvider>
+      <Shell />
+    </ThemeProvider>
+  );
 }

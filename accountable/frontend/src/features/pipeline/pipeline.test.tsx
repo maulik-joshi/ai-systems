@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { Pipeline } from "../../App";
+import App, { Pipeline } from "../../App";
 import { mockApi } from "../../test/mockApi";
 import type {
   Deal,
@@ -52,6 +52,27 @@ function pipelineFixture() {
 }
 
 describe("pipeline board", () => {
+  it("keeps stage labels and controls readable in dark mode", async () => {
+    window.localStorage.setItem("accountable-theme", "dark");
+    mockApi({ "GET /api/pipeline": pipelineFixture() });
+    render(
+      <MemoryRouter initialEntries={["/pipeline"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Renewal")).toBeInTheDocument();
+    expect(document.querySelector(".app")).toHaveAttribute(
+      "data-theme",
+      "dark",
+    );
+    expect(
+      document.querySelector(".qualified .column-title"),
+    ).toHaveTextContent("Qualified");
+    expect(
+      screen.getByRole("combobox", { name: "Stage for Renewal" }),
+    ).toBeVisible();
+  });
+
   it("shows all stages and uses the dedicated placement request", async () => {
     const fetchMock = mockApi({
       "GET /api/pipeline": pipelineFixture(),
