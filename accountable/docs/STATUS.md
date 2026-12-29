@@ -40,3 +40,4 @@
 - Updated the authoritative product spec for the merged dark-mode behavior, tokenized surfaces, contrast targets and acceptance evidence.
 - Wrote the phased dark-mode implementation plan covering tokenization, theme persistence, risks and unit/end-to-end proof.
 - Implemented dark mode with persisted accessible shell control, shared light/dark tokens, themed charts and pipeline surfaces, focused unit coverage, browser proof and four acceptance screenshots; `npm run check` passes.
+- Reviewed the dark-mode harness: visual and contrast findings were not caught by automated checks, and no repeated mistake was found that warranted a new review rule.
