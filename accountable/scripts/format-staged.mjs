@@ -18,6 +18,7 @@ const git = (args, options = {}) =>
   });
 
 const prefix = git(["rev-parse", "--show-prefix"]).stdout.trim();
+const repoRoot = git(["rev-parse", "--show-toplevel"]).stdout.trim();
 const staged = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"])
   .stdout.trim()
   .split(/\r?\n/)
@@ -56,7 +57,13 @@ if (pythonFiles.length) {
   if (status !== 0) process.exit(status);
 }
 if (staged.length) {
-  process.exit(
-    run("git", ["add", "--", ...staged.map(({ localPath }) => localPath)]),
+  const status = spawnSync(
+    "git",
+    ["add", "--", ...staged.map(({ gitPath }) => gitPath)],
+    {
+      cwd: repoRoot,
+      stdio: "inherit",
+    },
   );
+  process.exit(status.status === 0 ? 0 : (status.status ?? 1));
 }

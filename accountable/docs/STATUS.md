@@ -43,3 +43,5 @@
 - Reviewed the dark-mode harness: visual and contrast findings were not caught by automated checks, and no repeated mistake was found that warranted a new review rule.
 - Added project `reviewer` and `ui-check` subagents using Sonnet, with read-only review/browser instructions and ignored Playwright screenshot output.
 - Expanded the `ui-check` agent tool scope to include all Playwright browser tools through the project MCP server.
+- Updated GitHub Actions CI to run `npm run check:quick` without end-to-end tests or Playwright artifact upload.
+- Fixed the staged-format hook to re-stage files from the repository root when hooks run in the application directory.
