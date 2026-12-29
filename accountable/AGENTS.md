@@ -4,13 +4,15 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-- `docs/spec.md`: the authoritative description of the product; read this first
+- `docs/spec.md`: the authoritative product summary and index; read this first
+- `docs/specs/<area>.md`: detailed requirements for each product area; read only the area files touched by the current change
 - `docs/changes/<branch name>/intent.md`: the intent for the current change
 - `docs/changes/<branch name>/plan.md`: the plan for the current change
 - `docs/TECH_STACK.md`: the stack
 - `docs/STATUS.md`: what's done so far
 
 Read only the current change's folder under `docs/changes/<branch name>/`; do not read intent or plan documents for other changes.
+Keep every `docs/specs/<area>.md` file affected by a change up to date in the same change.
 
 Update `docs/STATUS.md` when you finish a piece of work
 

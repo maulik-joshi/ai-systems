@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["httpx>=0.28", "psycopg[binary]>=3.2", "python-dotenv>=1.0"]
+# dependencies = ["httpx>=0.28", "pg8000>=1.31", "python-dotenv>=1.0"]
 # ///
 """Check the Supabase settings in .env before you build with them.
 
@@ -21,12 +21,17 @@ from pathlib import Path
 # A plain import fails the project's type check where the project doesn't have them,
 # and a skip comment fails it where the project does, so this file loads them by name.
 httpx = import_module("httpx")
-psycopg = import_module("psycopg")
+pg8000 = import_module("pg8000.dbapi")
 dotenv_values = import_module("dotenv").dotenv_values
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 NAMES = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")
-EXAMPLE_PARTS = ("abcdefghijklmnopqrst", "your-database-password", "YOUR-PASSWORD", "your-key")
+EXAMPLE_PARTS = (
+    "abcdefghijklmnopqrst",
+    "your-database-password",
+    "YOUR-PASSWORD",
+    "your-key",
+)
 URL_SAFE = re.compile(r"(?:[A-Za-z0-9\-._~]|%[0-9A-Fa-f]{2})+")
 PROJECT_URL = re.compile(r"https://([a-z0-9]+)\.supabase\.co/?")
 
@@ -51,13 +56,17 @@ def read_settings() -> dict[str, str]:
         if not value:
             fix(missing(name, values))
         elif pasted := re.match(r"[A-Z_]+=", value):
-            fix(f"{name} has {pasted.group()} pasted in front of its value. Keep only the value after it.")
+            fix(
+                f"{name} has {pasted.group()} pasted in front of its value. Keep only the value after it."
+            )
         elif "YOUR-PASSWORD" in value:
             fix(
                 f"{name} still has [YOUR-PASSWORD] in it. Put your database password there, replacing the brackets too."
             )
         elif any(part in value for part in EXAMPLE_PARTS):
-            fix(f"{name} still has part of the example in it. Use your own value from Supabase.")
+            fix(
+                f"{name} still has part of the example in it. Use your own value from Supabase."
+            )
         else:
             settings[name] = value
     return settings
@@ -80,10 +89,14 @@ def check_database_url(url: str) -> str | None:
     user_info, _, address = rest.rpartition("@")
     user, _, password = user_info.partition(":")
     if scheme not in ("postgresql", "postgres") or not password:
-        fix(f"DATABASE_URL doesn't look like postgresql://user:password@host:5432/postgres. {copy_again}")
+        fix(
+            f"DATABASE_URL doesn't look like postgresql://user:password@host:5432/postgres. {copy_again}"
+        )
         return None
     if "[" in url or "]" in url:
-        fix("DATABASE_URL still has the square brackets from [YOUR-PASSWORD] around your password. Take them out.")
+        fix(
+            "DATABASE_URL still has the square brackets from [YOUR-PASSWORD] around your password. Take them out."
+        )
         return None
     if not URL_SAFE.fullmatch(password):
         fix(
@@ -93,14 +106,20 @@ def check_database_url(url: str) -> str | None:
         return None
     host, _, port = address.partition("/")[0].partition(":")
     if host.startswith("db.") and host.endswith(".supabase.co"):
-        fix(f"DATABASE_URL is the direct connection, which many networks can't reach. {copy_again}")
+        fix(
+            f"DATABASE_URL is the direct connection, which many networks can't reach. {copy_again}"
+        )
         return None
     if not host.endswith(".pooler.supabase.com") or port != "5432":
-        fix(f"DATABASE_URL should be the session pooler, a pooler.supabase.com address on port 5432. {copy_again}")
+        fix(
+            f"DATABASE_URL should be the session pooler, a pooler.supabase.com address on port 5432. {copy_again}"
+        )
         return None
     ref = user.removeprefix("postgres.")
     if ref == user:
-        fix(f"The user in DATABASE_URL should be postgres, a dot and your project's ref. {copy_again}")
+        fix(
+            f"The user in DATABASE_URL should be postgres, a dot and your project's ref. {copy_again}"
+        )
         return None
     ok(f"DATABASE_URL is the session pooler for project {ref}")
     return ref
@@ -109,10 +128,14 @@ def check_database_url(url: str) -> str | None:
 def check_project_url(url: str, ref: str | None) -> bool:
     match = PROJECT_URL.fullmatch(url)
     if not match:
-        fix("SUPABASE_URL should look like https://abcdefghijklmnopqrst.supabase.co with your project's ref.")
+        fix(
+            "SUPABASE_URL should look like https://abcdefghijklmnopqrst.supabase.co with your project's ref."
+        )
         return False
     if ref and match.group(1) != ref:
-        fix(f"SUPABASE_URL is for project {match.group(1)} and DATABASE_URL for {ref}. Use one project for both.")
+        fix(
+            f"SUPABASE_URL is for project {match.group(1)} and DATABASE_URL for {ref}. Use one project for both."
+        )
         return False
     ok(f"SUPABASE_URL is project {match.group(1)}")
     return True
@@ -120,26 +143,48 @@ def check_project_url(url: str, ref: str | None) -> bool:
 
 def check_key(key: str) -> bool:
     if key.startswith("sb_secret_"):
-        fix("SUPABASE_PUBLISHABLE_KEY is a secret key, which must never reach the browser. Use the publishable key.")
+        fix(
+            "SUPABASE_PUBLISHABLE_KEY is a secret key, which must never reach the browser. Use the publishable key."
+        )
         return False
     if not key.startswith("sb_publishable_"):
-        fix("SUPABASE_PUBLISHABLE_KEY should start with sb_publishable_. It's in Settings, under API Keys.")
+        fix(
+            "SUPABASE_PUBLISHABLE_KEY should start with sb_publishable_. It's in Settings, under API Keys."
+        )
         return False
     ok("SUPABASE_PUBLISHABLE_KEY is a publishable key")
     return True
 
 
 def check_database(url: str) -> None:
+    scheme, _, rest = url.partition("://")
+    user_info, _, address = rest.rpartition("@")
+    user, _, password = user_info.partition(":")
+    host_port, _, database = address.partition("/")
+    host, _, port = host_port.partition(":")
     try:
-        with psycopg.connect(url, connect_timeout=15) as connection:
-            connection.execute("select 1")
-            version = connection.info.parameter_status("server_version")
-    except psycopg.OperationalError as error:
+        with pg8000.connect(
+            user=user,
+            password=password,
+            host=host,
+            port=int(port),
+            database=database,
+            ssl_context=True,
+            timeout=15,
+        ) as connection:
+            cursor = connection.cursor()
+            cursor.execute("select version()")
+            version = cursor.fetchone()[0].removeprefix("PostgreSQL ")
+    except pg8000.Error as error:
         message = str(error)
         if "password authentication failed" in message:
-            fix("Supabase refused the database password. Check it, or reset it in Supabase's Database Settings.")
+            fix(
+                "Supabase refused the database password. Check it, or reset it in Supabase's Database Settings."
+            )
         elif re.search(r"tenant.*not found", message, re.IGNORECASE):
-            fix("Supabase doesn't recognize the user or region in DATABASE_URL. Copy it again from Connect.")
+            fix(
+                "Supabase doesn't recognize the user or region in DATABASE_URL. Copy it again from Connect."
+            )
         else:
             fix(f"Couldn't connect to the database: {message.strip().splitlines()[-1]}")
         return
@@ -148,12 +193,16 @@ def check_database(url: str) -> None:
 
 def check_auth(url: str, key: str) -> None:
     try:
-        response = httpx.get(f"{url.rstrip('/')}/auth/v1/settings", headers={"apikey": key}, timeout=15)
+        response = httpx.get(
+            f"{url.rstrip('/')}/auth/v1/settings", headers={"apikey": key}, timeout=15
+        )
     except httpx.HTTPError as error:
         fix(f"Couldn't reach Supabase at SUPABASE_URL: {error}")
         return
     if response.status_code == 401:
-        fix("Supabase didn't accept the publishable key. Copy it again from the same project as SUPABASE_URL.")
+        fix(
+            "Supabase didn't accept the publishable key. Copy it again from the same project as SUPABASE_URL."
+        )
         return
     if response.status_code != 200:
         fix(f"Supabase Auth answered {response.status_code}. Check SUPABASE_URL.")
@@ -162,20 +211,28 @@ def check_auth(url: str, key: str) -> None:
     if response.json().get("disable_signup"):
         ok("Sign-ups are off")
     else:
-        fix("Sign-ups are on. In Authentication, Sign In / Providers, turn off Allow new users to sign up and save.")
+        fix(
+            "Sign-ups are on. In Authentication, Sign In / Providers, turn off Allow new users to sign up and save."
+        )
 
 
 def main() -> int:
     print(f"Checking {ENV_FILE}\n")
     if not ENV_FILE.exists():
-        print("There's no .env file there yet. Create it with the three lines from Set up Supabase.")
+        print(
+            "There's no .env file there yet. Create it with the three lines from Set up Supabase."
+        )
         return 1
     settings = read_settings()
     ref = None
     if "DATABASE_URL" in settings:
         ref = check_database_url(settings["DATABASE_URL"])
-    url_ok = "SUPABASE_URL" in settings and check_project_url(settings["SUPABASE_URL"], ref)
-    key_ok = "SUPABASE_PUBLISHABLE_KEY" in settings and check_key(settings["SUPABASE_PUBLISHABLE_KEY"])
+    url_ok = "SUPABASE_URL" in settings and check_project_url(
+        settings["SUPABASE_URL"], ref
+    )
+    key_ok = "SUPABASE_PUBLISHABLE_KEY" in settings and check_key(
+        settings["SUPABASE_PUBLISHABLE_KEY"]
+    )
     if ref:
         check_database(settings["DATABASE_URL"])
     if url_ok and key_ok:

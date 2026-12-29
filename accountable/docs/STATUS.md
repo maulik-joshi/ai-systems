@@ -45,3 +45,7 @@
 - Expanded the `ui-check` agent tool scope to include all Playwright browser tools through the project MCP server.
 - Updated GitHub Actions CI to run `npm run check:quick` without end-to-end tests or Playwright artifact upload.
 - Fixed the staged-format hook to re-stage files from the repository root when hooks run in the application directory.
+- Made the Supabase checker use the portable pg8000 PostgreSQL driver so `uv run course/check_supabase.py` resolves on Windows ARM64.
+- Added the multi-user intent for Supabase sign-in, shared records, attribution, global search, a themed user menu and Render deployment.
+- Clarified that development and tests use local SQLite while deployed and other non-development environments use Supabase Postgres.
+- Split the product spec into an indexed summary and area-specific files under `docs/specs/`, and updated the contributor and review guidance.
