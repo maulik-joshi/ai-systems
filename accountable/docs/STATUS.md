@@ -50,3 +50,4 @@
 - Clarified that development and tests use local SQLite while deployed and other non-development environments use Supabase Postgres.
 - Split the product spec into an indexed summary and area-specific files under `docs/specs/`, and updated the contributor and review guidance.
 - Updated the authoritative spec for the merged multi-user product: Supabase Auth, shared attribution, global search, the themed user menu, local SQLite development/tests and Render deployment.
+- Added the multi-user implementation plan with independent file ownership, phased delivery, risks and unit/end-to-end proof.
