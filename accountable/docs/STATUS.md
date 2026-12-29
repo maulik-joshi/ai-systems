@@ -49,3 +49,4 @@
 - Added the multi-user intent for Supabase sign-in, shared records, attribution, global search, a themed user menu and Render deployment.
 - Clarified that development and tests use local SQLite while deployed and other non-development environments use Supabase Postgres.
 - Split the product spec into an indexed summary and area-specific files under `docs/specs/`, and updated the contributor and review guidance.
+- Updated the authoritative spec for the merged multi-user product: Supabase Auth, shared attribution, global search, the themed user menu, local SQLite development/tests and Render deployment.

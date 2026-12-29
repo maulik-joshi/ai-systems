@@ -6,8 +6,8 @@
 
 - Land on the Dashboard after startup.
 - Provide persistent navigation to Dashboard, Organizations, Contacts, Deals and Pipeline.
-- Provide one persistent, keyboard-accessible light/dark mode toggle in the shared app shell so it is available on every page. Give the control a clear text and ARIA label.
-- Use light mode as the default. Remember the user's choice in `localStorage` for the current browser profile; do not follow the device's color-scheme setting.
+- Provide a keyboard-accessible user menu under the signed-in user's initials in the shared app shell. The menu contains the user's identity, theme choices (Light, Dark and System), and Sign out.
+- Use Light as the default theme. Persist Light, Dark or System in `localStorage` for the current browser profile. System follows the device's color-scheme setting and reacts to later device-theme changes.
 - Use clear page titles, concise action labels, and an obvious primary action for adding a record.
 - On desktop, keep navigation and content within a restrained, consistent layout. Do not design a phone layout for this MVP.
 - Use Instrument Sans for headings and body text, Instrument Serif sparingly for an accent, and JetBrains Mono for numbers and identifiers.
