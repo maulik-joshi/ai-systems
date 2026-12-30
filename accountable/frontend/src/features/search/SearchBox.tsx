@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import type { SearchResult, SearchResults } from "./types";
@@ -18,6 +18,9 @@ export function SearchBox() {
     deals: [],
   });
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -34,6 +37,13 @@ export function SearchBox() {
     }, 150);
     return () => window.clearTimeout(timer);
   }, [query]);
+  useEffect(() => {
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    return () => document.removeEventListener("pointerdown", closeOnOutside);
+  }, []);
 
   function openResult(result: SearchResult, path: string) {
     setQuery("");
@@ -42,8 +52,15 @@ export function SearchBox() {
   }
 
   const hasResults = groups.some(({ key }) => results[key].length > 0);
+  const options = useMemo(
+    () =>
+      groups.flatMap(({ key, path }) =>
+        results[key].map((result) => ({ result, path })),
+      ),
+    [results],
+  );
   return (
-    <div className="search-box">
+    <div className="search-box" ref={boxRef}>
       <label className="sr-only" htmlFor="global-search">
         Search organizations, contacts and deals
       </label>
@@ -51,14 +68,48 @@ export function SearchBox() {
         id="global-search"
         value={query}
         onChange={(event) => {
-          setQuery(event.target.value);
+          const value = event.target.value;
+          setQuery(value);
           setError("");
+          setOpen(Boolean(value.trim()));
+          setActiveIndex(-1);
         }}
+        onFocus={() => {
+          if (query.trim()) setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            setOpen(false);
+          } else if (event.key === "ArrowDown" && options.length) {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex((index) => (index + 1) % options.length);
+          } else if (event.key === "ArrowUp" && options.length) {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex(
+              (index) => (index - 1 + options.length) % options.length,
+            );
+          } else if (
+            event.key === "Enter" &&
+            activeIndex >= 0 &&
+            options[activeIndex]
+          ) {
+            event.preventDefault();
+            openResult(options[activeIndex].result, options[activeIndex].path);
+          }
+        }}
+        aria-controls="global-search-results"
+        aria-activedescendant={
+          activeIndex >= 0 ? `search-result-${activeIndex}` : undefined
+        }
         placeholder="Search organizations, contacts and deals"
         autoComplete="off"
       />
-      {query.trim() && (
+      {open && query.trim() && (
         <div
+          id="global-search-results"
           className="search-results"
           role="listbox"
           aria-label="Search results"
@@ -70,18 +121,26 @@ export function SearchBox() {
               results[key].length ? (
                 <section key={key} aria-label={label}>
                   <p className="search-group">{label}</p>
-                  {results[key].map((result) => (
-                    <button
-                      type="button"
-                      className="search-result"
-                      key={result.id}
-                      role="option"
-                      aria-selected={false}
-                      onClick={() => openResult(result, path)}
-                    >
-                      {result.name}
-                    </button>
-                  ))}
+                  {results[key].map((result) => {
+                    const index = options.findIndex(
+                      (option) =>
+                        option.result.id === result.id && option.path === path,
+                    );
+                    return (
+                      <button
+                        type="button"
+                        className="search-result"
+                        key={result.id}
+                        role="option"
+                        id={`search-result-${index}`}
+                        aria-selected={activeIndex === index}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => openResult(result, path)}
+                      >
+                        {result.name}
+                      </button>
+                    );
+                  })}
                 </section>
               ) : null,
             )}

@@ -110,7 +110,7 @@ function devicePrefersDark() {
   );
 }
 
-function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>(readTheme);
   const [systemDark, setSystemDark] = useState(devicePrefersDark);
   const setTheme = useCallback((next: ThemePreference) => {
@@ -127,6 +127,9 @@ function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
   const theme: Theme =
     preference === "system" ? (systemDark ? "dark" : "light") : preference;
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
   return (
     <ThemeContext.Provider
       value={{
@@ -1933,10 +1936,14 @@ export function Timeline({
   );
 }
 
+export function AppContent() {
+  return <Shell />;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
-      <Shell />
+      <AppContent />
     </ThemeProvider>
   );
 }

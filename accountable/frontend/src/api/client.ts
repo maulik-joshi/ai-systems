@@ -1,5 +1,6 @@
 const API = "/api";
 const AUTH_TOKEN_KEY = "accountable-auth-token";
+import { signOut } from "../features/auth/auth";
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -20,6 +21,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options.headers,
     },
   });
+  if (response.status === 401) signOut();
   if (!response.ok) {
     let message = "Request failed";
     try {

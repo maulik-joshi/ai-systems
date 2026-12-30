@@ -54,7 +54,6 @@
 }
 [data-theme="dark"] {
   --sea-ink: #56e6b9;
-  --midnight: #000;
   --ink: #cdd8db;
   --page: #04232e;
   --panel: #000;
@@ -420,7 +419,7 @@ h2 {
   border: 0;
   border-radius: 9px;
   padding: 10px 13px;
-  color: var(--midnight);
+  color: var(--ink);
   font-size: 12px;
   white-space: nowrap;
 }
