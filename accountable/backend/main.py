@@ -1,8 +1,12 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from starlette.responses import FileResponse
+from starlette.types import Scope
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update, delete as sqldel, func
 
@@ -18,6 +22,8 @@ from backend.db.tables import (
 from backend.db.visibility import visible_contact, visible_deal, visible_org
 from backend.errors import not_found, validation, conflict
 from backend.seed import seed_database
+from backend.auth import UserIdentity, current_user
+from backend.routes.search import router as search_router
 
 
 @asynccontextmanager
@@ -27,13 +33,35 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Accountable", lifespan=lifespan)
+app = FastAPI(
+    title="Accountable",
+    lifespan=lifespan,
+    dependencies=[Depends(current_user)],
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(search_router)
+
+
+class SPAStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope: Scope):
+        if path.startswith("api/"):
+            return await super().get_response(path, scope)
+        if "." not in Path(path).name:
+            if self.directory is None:
+                raise RuntimeError("Frontend directory is not configured")
+            return FileResponse(Path(self.directory) / "index.html")
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+            return await super().get_response("index.html", scope)
+
 
 STAGES = ["New", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
 DEFAULTS = {
@@ -120,6 +148,10 @@ class DealUpdate(BaseModel):
 
 def now():
     return datetime.now(timezone.utc)
+
+
+def attribution(user: UserIdentity) -> dict[str, str]:
+    return {"created_by": user.label, "updated_by": user.label}
 
 
 def visible_org_row(c, oid):
@@ -230,7 +262,7 @@ def organizations_list(search: str = "", sort: str = "name", order: str = "asc")
 
 
 @app.post("/api/organizations", status_code=201)
-def organizations_create(body: OrgIn):
+def organizations_create(body: OrgIn, user: UserIdentity = Depends(current_user)):
     with get_engine().begin() as c:
         r = c.execute(
             organizations.insert().values(
@@ -240,6 +272,7 @@ def organizations_create(body: OrgIn):
                 notes=body.notes,
                 created_at=now(),
                 updated_at=now(),
+                **attribution(user),
             )
         )
         oid = inserted_id(r)
@@ -276,7 +309,9 @@ def organization_detail(oid: int):
 
 
 @app.put("/api/organizations/{oid}")
-def organizations_update(oid: int, body: OrgIn):
+def organizations_update(
+    oid: int, body: OrgIn, user: UserIdentity = Depends(current_user)
+):
     with get_engine().begin() as c:
         if not visible_org_row(c, oid):
             not_found("Organization")
@@ -289,6 +324,7 @@ def organizations_update(oid: int, body: OrgIn):
                 industry=body.industry,
                 notes=body.notes,
                 updated_at=now(),
+                updated_by=user.label,
             )
         )
         return result_dict(
@@ -297,14 +333,14 @@ def organizations_update(oid: int, body: OrgIn):
 
 
 @app.delete("/api/organizations/{oid}")
-def organizations_delete(oid: int):
+def organizations_delete(oid: int, user: UserIdentity = Depends(current_user)):
     with get_engine().begin() as c:
         if not visible_org_row(c, oid):
             not_found("Organization")
         c.execute(
             update(organizations)
             .where(organizations.c.id == oid)
-            .values(deleted_at=now(), updated_at=now())
+            .values(deleted_at=now(), updated_at=now(), updated_by=user.label)
         )
         return {"deleted": True}
 
@@ -349,7 +385,7 @@ def contacts_list(
 
 
 @app.post("/api/contacts", status_code=201)
-def contacts_create(body: ContactIn):
+def contacts_create(body: ContactIn, user: UserIdentity = Depends(current_user)):
     if body.status not in ("lead", "qualified", "customer"):
         validation("Invalid contact status")
     with get_engine().begin() as c:
@@ -364,6 +400,7 @@ def contacts_create(body: ContactIn):
                 status=body.status,
                 created_at=now(),
                 updated_at=now(),
+                **attribution(user),
             )
         )
         cid = inserted_id(r)
@@ -400,7 +437,9 @@ def contact_detail(cid: int):
 
 @app.patch("/api/contacts/{cid}")
 @app.put("/api/contacts/{cid}")
-def contacts_update(cid: int, body: ContactIn):
+def contacts_update(
+    cid: int, body: ContactIn, user: UserIdentity = Depends(current_user)
+):
     if body.status not in ("lead", "qualified", "customer"):
         validation("Invalid contact status")
     with get_engine().begin() as c:
@@ -418,20 +457,21 @@ def contacts_update(cid: int, body: ContactIn):
                 organization_id=body.organization_id,
                 status=body.status,
                 updated_at=now(),
+                updated_by=user.label,
             )
         )
         return result_dict(c.execute(select(contacts).where(contacts.c.id == cid)))
 
 
 @app.delete("/api/contacts/{cid}")
-def contacts_delete(cid: int):
+def contacts_delete(cid: int, user: UserIdentity = Depends(current_user)):
     with get_engine().begin() as c:
         if not visible_contact_row(c, cid):
             not_found("Contact")
         c.execute(
             update(contacts)
             .where(contacts.c.id == cid)
-            .values(deleted_at=now(), updated_at=now())
+            .values(deleted_at=now(), updated_at=now(), updated_by=user.label)
         )
         return {"deleted": True}
 
@@ -477,7 +517,7 @@ def deals_list(search: str = "", sort: str = "name", order: str = "asc"):
 
 
 @app.post("/api/deals", status_code=201)
-def deals_create(body: DealIn):
+def deals_create(body: DealIn, user: UserIdentity = Depends(current_user)):
     if body.stage not in STAGES:
         validation("Invalid stage")
     with get_engine().begin() as c:
@@ -510,6 +550,7 @@ def deals_create(body: DealIn):
             position=position,
             created_at=now(),
             updated_at=now(),
+            **attribution(user),
         )
         if body.stage in ("Won", "Lost"):
             vals["actual_close_date"] = now().date()
@@ -532,7 +573,9 @@ def deal_detail(did: int):
 
 @app.patch("/api/deals/{did}")
 @app.put("/api/deals/{did}")
-def deals_update(did: int, body: DealUpdate):
+def deals_update(
+    did: int, body: DealUpdate, user: UserIdentity = Depends(current_user)
+):
     if body.stage not in STAGES:
         validation("Invalid stage")
     with get_engine().begin() as c:
@@ -572,6 +615,7 @@ def deals_update(did: int, body: DealUpdate):
                 probability=probability,
                 expected_close_date=body.expected_close_date,
                 updated_at=now(),
+                updated_by=user.label,
             )
         )
         rr = visible_deal_row(c, did)
@@ -579,14 +623,14 @@ def deals_update(did: int, body: DealUpdate):
 
 
 @app.delete("/api/deals/{did}")
-def deals_delete(did: int):
+def deals_delete(did: int, user: UserIdentity = Depends(current_user)):
     with get_engine().begin() as c:
         if not visible_deal_row(c, did):
             not_found("Deal")
         c.execute(
             update(deals)
             .where(deals.c.id == did)
-            .values(deleted_at=now(), updated_at=now())
+            .values(deleted_at=now(), updated_at=now(), updated_by=user.label)
         )
         return {"deleted": True}
 
@@ -597,7 +641,9 @@ class PlacementIn(BaseModel):
 
 
 @app.put("/api/pipeline/deals/{did}/placement")
-def pipeline_move(did: int, body: PlacementIn):
+def pipeline_move(
+    did: int, body: PlacementIn, user: UserIdentity = Depends(current_user)
+):
     if body.stage not in STAGES:
         validation("Invalid stage")
     with get_engine().begin() as c:
@@ -637,7 +683,7 @@ def pipeline_move(did: int, body: PlacementIn):
                 c.execute(
                     update(deals)
                     .where(deals.c.id == x["id"])
-                    .values(position=i, updated_at=now())
+                    .values(position=i, updated_at=now(), updated_by=user.label)
                 )
         else:
             remaining = [x for x in source if x["id"] != did]
@@ -645,7 +691,7 @@ def pipeline_move(did: int, body: PlacementIn):
                 c.execute(
                     update(deals)
                     .where(deals.c.id == x["id"])
-                    .values(position=i, updated_at=now())
+                    .values(position=i, updated_at=now(), updated_by=user.label)
                 )
             ordered = [x for x in destination if x["id"] != did]
             pos = min(body.position, len(ordered))
@@ -655,6 +701,7 @@ def pipeline_move(did: int, body: PlacementIn):
                 "probability": DEFAULTS[body.stage],
                 "position": pos,
                 "updated_at": now(),
+                "updated_by": user.label,
             }
             if body.stage in ("Won", "Lost"):
                 vals["actual_close_date"] = date.today()
@@ -666,7 +713,7 @@ def pipeline_move(did: int, body: PlacementIn):
                     c.execute(
                         update(deals)
                         .where(deals.c.id == x["id"])
-                        .values(position=i, updated_at=now())
+                        .values(position=i, updated_at=now(), updated_by=user.label)
                     )
             c.execute(
                 deal_stage_events.insert().values(
@@ -681,8 +728,10 @@ def pipeline_move(did: int, body: PlacementIn):
 
 
 @app.patch("/api/deals/{did}/stage")
-def pipeline_stage_move(did: int, body: PlacementIn):
-    return pipeline_move(did, body)
+def pipeline_stage_move(
+    did: int, body: PlacementIn, user: UserIdentity = Depends(current_user)
+):
+    return pipeline_move(did, body, user)
 
 
 class PositionIn(BaseModel):
@@ -690,10 +739,14 @@ class PositionIn(BaseModel):
 
 
 @app.patch("/api/deals/{did}/position")
-def pipeline_position_move(did: int, body: PositionIn):
+def pipeline_position_move(
+    did: int, body: PositionIn, user: UserIdentity = Depends(current_user)
+):
     with get_engine().connect() as c:
         deal = require_visible_deal(c, did)
-    return pipeline_move(did, PlacementIn(stage=deal["stage"], position=body.position))
+    return pipeline_move(
+        did, PlacementIn(stage=deal["stage"], position=body.position), user
+    )
 
 
 @app.get("/api/pipeline")
@@ -815,7 +868,7 @@ def activities_list(
 
 
 @app.post("/api/activities", status_code=201)
-def activities_create(body: ActivityIn):
+def activities_create(body: ActivityIn, user: UserIdentity = Depends(current_user)):
     if body.type not in ("note", "call", "email"):
         validation("Invalid activity type")
     if not body.contact_id and not body.deal_id:
@@ -835,6 +888,7 @@ def activities_create(body: ActivityIn):
                 follow_up_date=body.follow_up_date,
                 created_at=now(),
                 updated_at=now(),
+                **attribution(user),
             )
         )
         aid = inserted_id(r)
@@ -843,7 +897,9 @@ def activities_create(body: ActivityIn):
 
 @app.patch("/api/activities/{aid}")
 @app.put("/api/activities/{aid}")
-def activities_update(aid: int, body: ActivityIn):
+def activities_update(
+    aid: int, body: ActivityIn, user: UserIdentity = Depends(current_user)
+):
     if body.type not in ("note", "call", "email"):
         validation("Invalid activity type")
     if not body.contact_id and not body.deal_id:
@@ -871,6 +927,7 @@ def activities_update(aid: int, body: ActivityIn):
                 deal_id=body.deal_id,
                 follow_up_date=body.follow_up_date,
                 updated_at=now(),
+                updated_by=user.label,
             )
         )
         return result_dict(c.execute(select(activities).where(activities.c.id == aid)))
@@ -890,7 +947,7 @@ def activities_read(aid: int):
 
 
 @app.delete("/api/activities/{aid}")
-def activities_delete(aid: int):
+def activities_delete(aid: int, user: UserIdentity = Depends(current_user)):
     with get_engine().begin() as c:
         r = (
             c.execute(select(activities).where(activities.c.id == aid))
@@ -905,7 +962,7 @@ def activities_delete(aid: int):
 
 @app.patch("/api/activities/{aid}/completion")
 @app.post("/api/activities/{aid}/complete")
-def activities_complete(aid: int):
+def activities_complete(aid: int, user: UserIdentity = Depends(current_user)):
     with get_engine().begin() as c:
         r = (
             c.execute(select(activities).where(activities.c.id == aid))
@@ -917,7 +974,11 @@ def activities_complete(aid: int):
         c.execute(
             update(activities)
             .where(activities.c.id == aid)
-            .values(follow_up_done_at=now(), updated_at=now())
+            .values(
+                follow_up_done_at=now(),
+                updated_at=now(),
+                updated_by=user.label,
+            )
         )
         return result_dict(c.execute(select(activities).where(activities.c.id == aid)))
 
@@ -1031,3 +1092,12 @@ def dashboard():
             "recent": recent,
             "followups": followups,
         }
+
+
+frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if frontend_dist.is_dir():
+    app.mount(
+        "/",
+        SPAStaticFiles(directory=str(frontend_dist), html=True),
+        name="frontend",
+    )

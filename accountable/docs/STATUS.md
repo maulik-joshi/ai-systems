@@ -28,6 +28,9 @@
 - Matched the dashboard to Forecast Desk with active workspace navigation, a working new-deal action, readable chart labels and legend, a tapered funnel, and aligned follow-up controls; fixed Windows dev-server launching and its missing-favicon request.
 - Corrected hidden-record references and timeline reads to return not found, added the documented PATCH API routes for record updates, pipeline stage/position changes and activity completion, and verified the fixes with the full test suite.
 - Fixed review finding: closed-stage creation now enforces the Won/Lost default probabilities while preserving manual probabilities for open-stage creation.
+- Implemented the multi-user change: local SQLite and Supabase Postgres configuration, authenticated API access, attribution, grouped search, Supabase/test sign-in, the initials theme menu, Render configuration, and updated browser coverage.
+- Verified the multi-user implementation with 40 backend tests, 19 frontend tests, 19 Playwright tests, `npm test`, `npm run check`, and a Render-style built frontend/API startup check.
+- Added `npm start` for local Render-style production runs: it loads `.env`, builds the frontend with Supabase browser settings, disables test auth, runs FastAPI migrations, and serves the built SPA and API together.
 - Fixed review finding: zero-value Won snapshots remain immutable in dashboard summary and monthly revenue reporting.
 - Fixed review finding: closed deals display their actual close dates in the deal list, detail view and pipeline.
 - Reorganized product documentation: made `docs/spec.md` authoritative, moved the MVP intent and plan under `docs/changes/mvp/`, and updated the repository guidance and review policy.

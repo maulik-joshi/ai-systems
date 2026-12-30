@@ -54,7 +54,7 @@ function dashboardFixture() {
 }
 
 describe("dashboard", () => {
-  it("defaults to light mode, restores valid storage and exposes an accessible toggle", async () => {
+  it("restores the selected theme in the accessible user menu", async () => {
     const fetchMock = mockApi({
       "GET /api/dashboard": dashboardFixture(),
     });
@@ -67,9 +67,10 @@ describe("dashboard", () => {
     expect(await screen.findByText("$2,300,000")).toBeInTheDocument();
     const app = document.querySelector(".app");
     expect(app).toHaveAttribute("data-theme", "dark");
-    const toggle = screen.getByRole("button", { name: "Switch to light mode" });
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: "Open user menu" }));
+    const light = screen.getByRole("menuitemradio", { name: "Light" });
+    expect(light).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(light);
     expect(app).toHaveAttribute("data-theme", "light");
     expect(window.localStorage.getItem("accountable-theme")).toBe("light");
     expect(fetchMock).toHaveBeenCalled();
@@ -88,9 +89,10 @@ describe("dashboard", () => {
       "data-theme",
       "light",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Open user menu" }));
     expect(
-      screen.getByRole("button", { name: "Switch to dark mode" }),
-    ).toHaveAttribute("aria-pressed", "false");
+      screen.getByRole("menuitemradio", { name: "Light" }),
+    ).toHaveAttribute("aria-checked", "true");
   });
 
   it("separates gross pipeline, expected revenue and Lost and completes a follow-up", async () => {

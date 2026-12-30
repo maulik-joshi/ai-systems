@@ -172,32 +172,220 @@ a {
   font-size: 16px;
   font-weight: 400;
 }
-.theme-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 18px 2px;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--sidebar-text);
-  cursor: pointer;
-  font-size: 12px;
-  text-align: left;
-}
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
-  background: var(--sidebar-hover);
-  color: var(--mist);
-  outline: none;
-}
 .main {
   min-width: 0;
   padding: 29px 34px 38px;
   max-width: 1600px;
   width: 100%;
   margin: 0 auto;
+}
+.shell-topbar {
+  min-height: 42px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.search-box {
+  position: relative;
+  width: min(100%, 420px);
+}
+.search-box input {
+  width: 100%;
+  border: 0;
+  border-radius: 11px;
+  background: var(--panel);
+  padding: 11px 14px;
+  color: var(--ink);
+}
+.search-box input:focus-visible,
+.user-menu-trigger:focus-visible,
+.user-menu-option:focus-visible,
+.user-menu-signout:focus-visible,
+.search-result:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 2px;
+}
+.search-results {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  max-height: 360px;
+  overflow: auto;
+  background: var(--panel);
+  border-radius: 13px;
+  padding: 8px;
+  box-shadow: 0 16px 35px var(--overlay);
+}
+.search-results section + section {
+  margin-top: 8px;
+}
+.search-group,
+.search-empty {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 5px 8px;
+}
+.search-result {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  padding: 9px 8px;
+  text-align: left;
+}
+.search-result:hover {
+  background: var(--surface-alt);
+}
+.user-menu {
+  position: relative;
+}
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  padding: 5px 10px 5px 5px;
+  font-size: 12px;
+}
+.user-initials {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--sea);
+  color: var(--midnight);
+  font-size: 11px;
+  font-weight: 700;
+}
+.user-menu-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 220px;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 9px;
+  box-shadow: 0 16px 35px var(--overlay);
+}
+.user-menu-identity {
+  display: grid;
+  gap: 2px;
+  padding: 9px;
+}
+.user-menu-identity span,
+.user-menu-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+.user-menu-label {
+  margin: 8px 9px 3px;
+}
+.user-menu-option,
+.user-menu-signout {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  padding: 9px;
+  text-align: left;
+}
+.user-menu-option:hover,
+.user-menu-signout:hover {
+  background: var(--surface-alt);
+}
+.user-menu-signout {
+  margin-top: 7px;
+  color: var(--danger-ink);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.attribution {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.auth-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: var(--page);
+}
+.auth-panel {
+  width: min(100%, 430px);
+  background: var(--panel);
+  border-radius: 22px;
+  padding: 34px;
+}
+.auth-brand {
+  color: var(--ink);
+  padding: 0 0 34px;
+}
+.auth-panel h1 {
+  margin-top: 6px;
+}
+.auth-copy {
+  color: var(--muted);
+  margin: 8px 0 26px;
+}
+.auth-panel form {
+  display: grid;
+  gap: 16px;
+}
+.auth-panel label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.auth-panel input {
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  padding: 11px 12px;
+}
+.auth-panel input:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 2px;
+}
+.auth-submit,
+.auth-test {
+  width: 100%;
+  justify-content: center;
+}
+.auth-test {
+  margin-top: -8px;
+}
+.form-error {
+  color: var(--danger-ink);
+  margin: 0;
+  font-size: 12px;
 }
 .topline {
   display: flex;

@@ -1,4 +1,5 @@
 const API = "/api";
+const AUTH_TOKEN_KEY = "accountable-auth-token";
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -10,9 +11,14 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = window.localStorage.getItem(AUTH_TOKEN_KEY);
   const response = await fetch(API + path, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
   });
   if (!response.ok) {
     let message = "Request failed";
@@ -36,6 +42,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ? (null as T)
     : (response.json() as Promise<T>);
 }
+export const authTokenKey = AUTH_TOKEN_KEY;
 export const api = {
   get: <T = unknown>(path: string) => request<T>(path),
   post: <T = unknown>(path: string, body: unknown) =>

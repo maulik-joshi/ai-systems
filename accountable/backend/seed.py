@@ -43,6 +43,7 @@ def seed_database(force=False):
             return
         now = current_time()
         today = now.date()
+        seed_actor = "seed@example.com"
         org_names = [
             (
                 "Kitewell Labs",
@@ -98,6 +99,8 @@ def seed_database(force=False):
                     notes=notes,
                     created_at=now,
                     updated_at=now,
+                    created_by=seed_actor,
+                    updated_by=seed_actor,
                 )
             )
             org_ids.append(inserted_id(r))
@@ -124,6 +127,8 @@ def seed_database(force=False):
                     status=statuses[(i - 1) % 3],
                     created_at=now,
                     updated_at=now,
+                    created_by=seed_actor,
+                    updated_by=seed_actor,
                 )
             )
             contact_ids.append(inserted_id(r))
@@ -212,6 +217,8 @@ def seed_database(force=False):
                     position=position,
                     created_at=now,
                     updated_at=now,
+                    created_by=seed_actor,
+                    updated_by=seed_actor,
                 )
             )
             deal_ids.append(inserted_id(r))
@@ -275,6 +282,8 @@ def seed_database(force=False):
                     position=i % 18,
                     created_at=now - timedelta(days=180),
                     updated_at=won_at,
+                    created_by=seed_actor,
+                    updated_by=seed_actor,
                 )
             )
             did = inserted_id(r)
@@ -301,6 +310,8 @@ def seed_database(force=False):
                     position=i,
                     created_at=now - timedelta(days=120),
                     updated_at=now,
+                    created_by=seed_actor,
+                    updated_by=seed_actor,
                 )
             )
         c.execute(
@@ -312,6 +323,8 @@ def seed_database(force=False):
                 deal_id=None,
                 created_at=now,
                 updated_at=now,
+                created_by=seed_actor,
+                updated_by=seed_actor,
             )
         )
         c.execute(
@@ -324,6 +337,8 @@ def seed_database(force=False):
                 follow_up_date=today - timedelta(days=1),
                 created_at=now,
                 updated_at=now,
+                created_by=seed_actor,
+                updated_by=seed_actor,
             )
         )
         c.execute(
@@ -336,6 +351,8 @@ def seed_database(force=False):
                 follow_up_date=today,
                 created_at=now,
                 updated_at=now,
+                created_by=seed_actor,
+                updated_by=seed_actor,
             )
         )
         c.execute(
@@ -348,6 +365,8 @@ def seed_database(force=False):
                 follow_up_date=today + timedelta(days=2),
                 created_at=now,
                 updated_at=now,
+                created_by=seed_actor,
+                updated_by=seed_actor,
             )
         )
 

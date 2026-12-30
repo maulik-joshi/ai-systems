@@ -10,6 +10,8 @@ export interface Organization {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  created_by: string | null;
+  updated_by: string | null;
   deleted_at: string | null;
 }
 
@@ -24,6 +26,8 @@ export interface Contact {
   status: ContactStatus;
   created_at: string;
   updated_at: string;
+  created_by: string | null;
+  updated_by: string | null;
   deleted_at: string | null;
 }
 
@@ -42,6 +46,8 @@ export interface Deal {
   won_value_cents: number | null;
   won_at: string | null;
   position: number;
+  created_by: string | null;
+  updated_by: string | null;
 }
 
 export interface Activity {
@@ -53,6 +59,8 @@ export interface Activity {
   deal_id: number | null;
   follow_up_date: string | null;
   follow_up_done_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
 }
 
 export interface ActivityInput {

@@ -19,9 +19,32 @@ export const test = base.extend<{ databaseIsolation: void }>({
   databaseIsolation: [
     async ({ page, request }, use, testInfo) => {
       await page.goto("http://127.0.0.1:5173/");
+      const testAccount = page.getByRole("button", {
+        name: "Use test account",
+      });
+      if (await testAccount.isVisible()) await testAccount.click();
+      await expect(page.locator(".app")).toBeVisible();
       await page.evaluate(() => window.localStorage.clear());
       resetDatabase(testInfo.title);
-      const response = await request.get("http://127.0.0.1:8000/api/dashboard");
+      await page.evaluate(() =>
+        window.localStorage.setItem("accountable-auth-token", "test-token"),
+      );
+      await page.evaluate(() =>
+        window.localStorage.setItem(
+          "accountable-auth-user",
+          JSON.stringify({
+            id: "test-user",
+            email: "test@example.com",
+            displayName: "Test User",
+          }),
+        ),
+      );
+      const response = await request.get(
+        "http://127.0.0.1:8000/api/dashboard",
+        {
+          headers: { Authorization: "Bearer test-token" },
+        },
+      );
       const dashboard = await response.json();
       expect(
         response.ok(),

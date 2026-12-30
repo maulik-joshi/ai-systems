@@ -24,7 +24,7 @@ def test_initial_migration_creates_schema_and_records_revision(client):
             connection.execute(
                 sa.text("select version_num from alembic_version")
             ).scalar_one()
-            == "0001_initial"
+            == "0002_multi_user"
         )
 
 
@@ -78,7 +78,13 @@ def test_upgrade_adopts_populated_unversioned_database_without_reseeding(
             connection.execute(
                 sa.text("select version_num from alembic_version")
             ).scalar_one()
-            == "0001_initial"
+            == "0002_multi_user"
+        )
+        assert (
+            connection.execute(
+                sa.text("select created_by from organizations where id=7")
+            ).scalar_one()
+            == "legacy@example.com"
         )
 
 

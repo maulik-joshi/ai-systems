@@ -14,7 +14,11 @@ const backend = spawn(
     "--port",
     "8000",
   ],
-  { stdio: "inherit", cwd: process.cwd() },
+  {
+    stdio: "inherit",
+    cwd: process.cwd(),
+    env: { ...process.env, ACCOUNTABLE_TEST_AUTH: "1" },
+  },
 );
 const frontend = spawn(
   process.execPath,
@@ -33,6 +37,7 @@ const frontend = spawn(
   {
     stdio: "inherit",
     cwd: process.cwd(),
+    env: { ...process.env, VITE_ACCOUNTABLE_TEST_AUTH: "true" },
   },
 );
 

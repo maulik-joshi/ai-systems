@@ -1,0 +1,72 @@
+import { useState } from "react";
+import { signOut } from "../features/auth/auth";
+import type { AuthUser } from "../features/auth/auth";
+
+type ThemePreference = "light" | "dark" | "system";
+
+type UserMenuProps = {
+  user?: AuthUser;
+  preference: ThemePreference;
+  setPreference: (preference: ThemePreference) => void;
+};
+
+function initials(user?: AuthUser) {
+  const label = user?.displayName || user?.email || "User";
+  const words = label.split(/[\s@._-]+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+}
+
+export function UserMenu({ user, preference, setPreference }: UserMenuProps) {
+  const [open, setOpen] = useState(false);
+  const label = user?.displayName || user?.email || "User";
+  return (
+    <div className="user-menu">
+      <button
+        className="user-menu-trigger"
+        type="button"
+        aria-label="Open user menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="user-initials" aria-hidden="true">
+          {initials(user)}
+        </span>
+        <span>{label}</span>
+      </button>
+      {open && (
+        <div className="user-menu-panel" role="menu">
+          <div className="user-menu-identity">
+            <strong>{label}</strong>
+            {user?.displayName && <span>{user.email}</span>}
+          </div>
+          <p className="user-menu-label">Theme</p>
+          {(["light", "dark", "system"] as ThemePreference[]).map((option) => (
+            <button
+              key={option}
+              className="user-menu-option"
+              type="button"
+              role="menuitemradio"
+              aria-checked={preference === option}
+              onClick={() => setPreference(option)}
+            >
+              <span>{option[0].toUpperCase() + option.slice(1)}</span>
+              {preference === option && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+          <button
+            className="user-menu-signout"
+            type="button"
+            role="menuitem"
+            onClick={signOut}
+          >
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

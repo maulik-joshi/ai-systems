@@ -26,6 +26,9 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { api } from "./api/client";
+import { currentSession } from "./features/auth/auth";
+import { SearchBox } from "./features/search/SearchBox";
+import { UserMenu } from "./components/UserMenu";
 import { formatDate, formatUsd, isLate } from "./lib/format";
 import type {
   Activity,
@@ -49,7 +52,21 @@ type ContactDetailData = {
 };
 type DealDetailData = { deal: Deal };
 type EditableRow = { id: number };
+type Attributable = {
+  created_by?: string | null;
+  updated_by?: string | null;
+};
+function Attribution({ record }: { record: Attributable }) {
+  if (!record.created_by && !record.updated_by) return null;
+  return (
+    <small className="attribution">
+      Added by {record.created_by || "Unknown"} · Last changed by{" "}
+      {record.updated_by || "Unknown"}
+    </small>
+  );
+}
 export type Theme = "light" | "dark";
+export type ThemePreference = Theme | "system";
 const THEME_STORAGE_KEY = "accountable-theme";
 const themeColors = {
   light: {
@@ -67,29 +84,57 @@ const themeColors = {
 } as const;
 type ThemeContextValue = {
   theme: Theme;
-  setTheme: (theme: Theme) => void;
+  preference: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
   colors: (typeof themeColors)[Theme];
 };
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "light",
+  preference: "light",
   setTheme: () => undefined,
   colors: themeColors.light,
 });
 
-function readTheme(): Theme {
+function readTheme(): ThemePreference {
   const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return stored === "dark" || stored === "light" ? stored : "light";
+  return stored === "dark" || stored === "system" || stored === "light"
+    ? stored
+    : "light";
+}
+
+function devicePrefersDark() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  );
 }
 
 function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(readTheme);
-  const setTheme = useCallback((next: Theme) => {
-    setThemeState(next);
+  const [preference, setPreference] = useState<ThemePreference>(readTheme);
+  const [systemDark, setSystemDark] = useState(devicePrefersDark);
+  const setTheme = useCallback((next: ThemePreference) => {
+    setPreference(next);
     window.localStorage.setItem(THEME_STORAGE_KEY, next);
   }, []);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemDark(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const theme: Theme =
+    preference === "system" ? (systemDark ? "dark" : "light") : preference;
   return (
     <ThemeContext.Provider
-      value={{ theme, setTheme, colors: themeColors[theme] }}
+      value={{
+        theme,
+        preference,
+        setTheme,
+        colors: themeColors[theme],
+      }}
     >
       {children}
     </ThemeContext.Provider>
@@ -132,7 +177,8 @@ const displayedCloseDate = (deal: {
     : deal.expected_close_date;
 
 function Shell() {
-  const { theme, setTheme } = useTheme();
+  const { theme, preference, setTheme } = useTheme();
+  const session = currentSession();
   return (
     <div className="app" data-theme={theme}>
       <aside className="sidebar">
@@ -149,22 +195,20 @@ function Shell() {
           <NavLink to="/deals">Deals</NavLink>
           <NavLink to="/pipeline">Pipeline</NavLink>
         </nav>
-        <button
-          className="theme-toggle"
-          type="button"
-          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-          aria-pressed={theme === "dark"}
-          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-        >
-          <span aria-hidden="true">{theme === "light" ? "◐" : "☼"}</span>
-          {theme === "light" ? "Dark mode" : "Light mode"}
-        </button>
         <div className="side-note">
           <strong>One good next step</strong>Keep the forecast honest. Move a
           deal when the conversation changes.
         </div>
       </aside>
       <main className="main">
+        <div className="shell-topbar">
+          <SearchBox />
+          <UserMenu
+            user={session?.user}
+            preference={preference}
+            setPreference={setTheme}
+          />
+        </div>
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
@@ -727,6 +771,11 @@ export function Organizations() {
         columns={[
           { key: "name", label: "Organization" },
           { key: "industry", label: "Industry" },
+          {
+            key: "attribution",
+            label: "Attribution",
+            render: (row) => <Attribution record={row} />,
+          },
         ]}
         search={search}
         setSearch={setSearch}
@@ -821,6 +870,7 @@ function OrganizationDetail() {
           </>
         }
       />
+      <Attribution record={data.organization} />
       <div className="detail-grid">
         <section className="panel">
           <h2>Contacts</h2>
@@ -967,6 +1017,11 @@ export function Contacts() {
             value: (row) => row.organization?.name || "",
           },
           { key: "status", label: "Status" },
+          {
+            key: "attribution",
+            label: "Attribution",
+            render: (row) => <Attribution record={row} />,
+          },
         ]}
         search={search}
         setSearch={setSearch}
@@ -1089,6 +1144,7 @@ function ContactDetail() {
       <div className="detail-grid">
         <section className="panel">
           <h2>Details</h2>
+          <Attribution record={data.contact} />
           <p>{data.contact.email || "No email"}</p>
           <Link to={`/organizations/${data.contact.organization_id}`}>
             {data.contact.organization.name}
@@ -1267,6 +1323,11 @@ export function Deals() {
                 ? `${dateText(closeDate)} · Late`
                 : dateText(closeDate);
             },
+          },
+          {
+            key: "attribution",
+            label: "Attribution",
+            render: (row) => <Attribution record={row} />,
           },
         ]}
         search={search}
@@ -1451,6 +1512,7 @@ function DealDetail() {
       <div className="detail-grid">
         <section className="panel">
           <h2>Details</h2>
+          <Attribution record={d} />
           <p>
             <strong>Stage:</strong> {d.stage}
           </p>
@@ -1596,6 +1658,7 @@ export function Pipeline() {
                         {isLate(deal.stage, closeDate) ? " · Late" : ""}
                       </span>
                     </div>
+                    <Attribution record={deal} />
                     <select
                       aria-label={`Stage for ${deal.name}`}
                       value={deal.stage}
@@ -1836,6 +1899,7 @@ export function Timeline({
               <strong>
                 {x.description || `Moved ${x.prior_stage} to ${x.new_stage}`}
               </strong>
+              {x.kind === "activity" && <Attribution record={x} />}
               {x.kind === "activity" && x.follow_up_done_at && (
                 <small className="completion-note">
                   Follow-up completed{" "}

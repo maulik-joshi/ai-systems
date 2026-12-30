@@ -6,10 +6,12 @@ import backend.db.engine as engine_module
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ACCOUNTABLE_DB", str(tmp_path / "test.db"))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("ACCOUNTABLE_TEST_AUTH", "1")
     engine_module.engine = None
     from backend.main import app
 
-    with TestClient(app) as c:
+    with TestClient(app, headers={"Authorization": "Bearer test-token"}) as c:
         yield c
     engine_module.engine = None
 
