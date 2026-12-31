@@ -3,6 +3,7 @@ services:
     name: accountable
     rootDir: accountable
     runtime: python
+    plan: free
     buildCommand: npm ci && npm run build --workspace frontend && pip install uv && uv sync --frozen
     startCommand: node scripts/start.mjs
     envVars:
