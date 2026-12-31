@@ -1,0 +1,22 @@
+# Review-fix verification
+
+The Important findings from the multi-user branch review were addressed before merge.
+
+| Finding                                                       | Status | Proof                                                                                                                                                                                    |
+| ------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test configuration could reset a real database                | Fixed  | `backend/config.py` forces SQLite in test-auth mode; Playwright sets `ACCOUNTABLE_TEST_AUTH=1`; lifecycle E2E coverage passes in `npm run check`.                                        |
+| Postgres connections did not enforce TLS                      | Fixed  | SQLAlchemy and Alembic pass `ssl_context=True` for pg8000 URLs; `npm run check` passes static, type and test gates. A live Supabase connection was not exercised.                        |
+| Attribution stored only an editable display label             | Fixed  | Migration `0003_verified_attribution` adds verified user IDs and mutation tests assert them; backend tests pass in `npm run check`.                                                      |
+| Render builds omitted browser Supabase settings               | Fixed  | `scripts/start.mjs` maps server settings before the frontend build; the full check passes. A live Render deployment was not exercised.                                                   |
+| Render ignored the application subdirectory                   | Fixed  | `render.yaml` sets `rootDir: accountable`; configuration is covered by repository checks, not a live deployment.                                                                         |
+| Sessions expired because refresh tokens were discarded        | Fixed  | Browser sessions persist refresh metadata and `AuthGate` refreshes before expiry; auth unit tests and the full check pass. Token-expiry timing was not exercised in E2E.                 |
+| Transient Supabase failures became sign-outs                  | Fixed  | Backend returns 503 for service/network failures and the API client signs out only on 401; static, type and unit checks pass. No live outage simulation is automated.                    |
+| Reordering changed other deals' attribution                   | Fixed  | Position-only updates no longer change other deals' editor IDs; `test_reordering_only_updates_moved_deal_attribution` passes.                                                            |
+| SQLite search differed for non-ASCII names and wildcard input | Fixed  | Search uses visible-row filtering with `casefold()`; Unicode and literal-wildcard tests pass.                                                                                            |
+| Search could act on stale results                             | Fixed  | Query changes clear prior results, abort old requests and ignore stale responses; frontend tests and the full check pass. A dedicated out-of-order response test remains a coverage gap. |
+| Timeline edits could carry across records                     | Fixed  | Timeline instances are keyed by entity and record ID; all Playwright activity flows pass. A dedicated navigation-while-editing test remains a coverage gap.                              |
+| Dashboard activity and follow-up attribution was missing      | Fixed  | Dashboard renders attribution for both sections; dashboard and multi-user E2E coverage pass.                                                                                             |
+| Supabase checker mishandled encoded passwords                 | Fixed  | `course/check_supabase.py` URL-decodes the database password before connecting; repository checks pass. No live credential check was run.                                                |
+| Important behavior lacked focused tests                       | Fixed  | Added attribution-ID, pipeline-attribution, Unicode-search and wildcard-search regression tests; `npm run check` passes 42 backend, 19 frontend and 19 Playwright tests.                 |
+
+No visual or accessibility Important finding was part of this review. Live Render, Supabase TLS, auth outage, token-expiry, and two frontend race/navigation cases remain runtime coverage gaps rather than unverified claims.

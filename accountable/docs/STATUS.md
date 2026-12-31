@@ -56,3 +56,4 @@
 - Added the multi-user implementation plan with independent file ownership, phased delivery, risks and unit/end-to-end proof.
 - Fixed multi-user UI regressions from review: document-wide theme application, invalid-session sign-out, and keyboard and dismissal behavior for search and the user menu; verified `npm run check`.
 - Fixed Important multi-user review findings: isolated local/test databases, added verified attribution IDs and Postgres TLS, corrected Render startup configuration, preserved refresh sessions, handled stale search and timeline state, fixed Unicode search and pipeline attribution, added dashboard attribution, and decoded Supabase database passwords.
+- Followed `docs/IMPROVE.md` for the multi-user review fixes: recorded per-finding proof and runtime coverage gaps in `docs/changes/multi-user/review.md`, found no repeated mistake requiring a new standing rule, and improved the harness guidance.
