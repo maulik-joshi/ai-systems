@@ -1,5 +1,8 @@
 import pytest
+from sqlalchemy import update
 from conftest import create_contact, create_deal, create_organization
+from backend.db.engine import get_engine
+from backend.db.tables import deals
 
 
 @pytest.mark.parametrize(
@@ -67,6 +70,32 @@ def test_closed_stages_are_terminal_but_can_be_reordered(client):
     assert moved.json()["won_value_cents"] == won["won_value_cents"]
     assert client.get(f"/api/deals/{won['id']}").json()["timeline"] == []
     assert client.get(f"/api/deals/{other['id']}").status_code == 200
+
+
+def test_reordering_only_updates_moved_deal_attribution(client):
+    org = create_organization(client)
+    contact = create_contact(client, org["id"])
+    first = create_deal(client, org["id"], contact["id"])
+    second = create_deal(client, org["id"], contact["id"], name="Second")
+    with get_engine().begin() as connection:
+        connection.execute(
+            update(deals)
+            .where(deals.c.id == first["id"])
+            .values(updated_by="Other User", updated_by_id="other-user")
+        )
+    response = client.put(
+        f"/api/pipeline/deals/{second['id']}/placement",
+        json={"stage": "New", "position": 0},
+    )
+    assert response.status_code == 200
+    assert (
+        client.get(f"/api/deals/{second['id']}").json()["deal"]["updated_by_id"]
+        == "test-user"
+    )
+    assert (
+        client.get(f"/api/deals/{first['id']}").json()["deal"]["updated_by_id"]
+        == "other-user"
+    )
 
 
 def test_documented_patch_routes_cover_updates_stage_position_and_completion(client):

@@ -34,6 +34,23 @@ if (env.SUPABASE_PUBLISHABLE_KEY && !env.VITE_SUPABASE_PUBLISHABLE_KEY) {
   env.VITE_SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
 }
 
+const migrate = spawnSync(
+  uv,
+  [
+    "run",
+    "python",
+    "-c",
+    "from backend.db.migrate import upgrade_database; upgrade_database()",
+  ],
+  {
+    cwd: process.cwd(),
+    env: { ...env, ACCOUNTABLE_TEST_AUTH: "0" },
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  },
+);
+if (migrate.status !== 0) process.exit(migrate.status ?? 1);
+
 const build = spawnSync(npm, ["run", "build", "--workspace", "frontend"], {
   cwd: process.cwd(),
   env,

@@ -21,21 +21,30 @@ export function SearchBox() {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
+  const requestId = useRef(0);
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
-      return;
-    }
+    if (!trimmed) return;
+    const id = ++requestId.current;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void api
-        .get<SearchResults>(`/search?q=${encodeURIComponent(trimmed)}`)
-        .then(setResults)
+        .get<SearchResults>(`/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        })
+        .then((nextResults) => {
+          if (id === requestId.current) setResults(nextResults);
+        })
         .catch((reason: unknown) => {
+          if (controller.signal.aborted || id !== requestId.current) return;
           setError(reason instanceof Error ? reason.message : "Search failed");
         });
     }, 150);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
   useEffect(() => {
     const closeOnOutside = (event: PointerEvent) => {
@@ -71,6 +80,7 @@ export function SearchBox() {
           const value = event.target.value;
           setQuery(value);
           setError("");
+          setResults({ organizations: [], contacts: [], deals: [] });
           setOpen(Boolean(value.trim()));
           setActiveIndex(-1);
         }}

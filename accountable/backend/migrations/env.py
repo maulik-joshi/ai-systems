@@ -18,8 +18,13 @@ def run_migrations_offline():
 
 def run_migrations_online():
     section = config.get_section(config.config_ini_section) or {}
+    url = config.get_main_option("sqlalchemy.url") or ""
+    connect_args = {"ssl_context": True} if url.startswith("postgresql+") else {}
     connectable = engine_from_config(
-        section, prefix="sqlalchemy.", poolclass=pool.NullPool
+        section,
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)

@@ -7,7 +7,11 @@ function resetDatabase(testTitle: string) {
   const result = spawnSync(process.execPath, ["scripts/seed.mjs"], {
     cwd: process.cwd(),
     encoding: "utf8",
-    env: { ...process.env, ACCOUNTABLE_DB: database },
+    env: {
+      ...process.env,
+      ACCOUNTABLE_DB: database,
+      ACCOUNTABLE_TEST_AUTH: "1",
+    },
   });
   if (result.status !== 0)
     throw new Error(

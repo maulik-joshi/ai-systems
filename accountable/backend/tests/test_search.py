@@ -52,6 +52,20 @@ def test_search_excludes_hidden_records(client):
     assert response.json() == {"organizations": [], "contacts": [], "deals": []}
 
 
+def test_search_handles_unicode_case_and_literal_wildcards(client):
+    organization = client.post(
+        "/api/organizations", json={"name": "Émile Conseil"}
+    ).json()
+    assert client.get("/api/search?q=ÉMILE").json()["organizations"] == [
+        {"id": organization["id"], "name": "Émile Conseil"}
+    ]
+    assert client.get("/api/search?q=%25").json() == {
+        "organizations": [],
+        "contacts": [],
+        "deals": [],
+    }
+
+
 def test_search_requires_authentication(client):
     response = client.get("/api/search?q=anything", headers={"Authorization": ""})
     assert response.status_code == 401

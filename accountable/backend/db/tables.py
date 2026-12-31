@@ -26,6 +26,8 @@ organizations = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("created_by", String),
     Column("updated_by", String),
+    Column("created_by_id", String),
+    Column("updated_by_id", String),
     Column("deleted_at", DateTime(timezone=True)),
     CheckConstraint("length(trim(name)) > 0", name="ck_organizations_name"),
 )
@@ -43,6 +45,8 @@ contacts = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("created_by", String),
     Column("updated_by", String),
+    Column("created_by_id", String),
+    Column("updated_by_id", String),
     Column("deleted_at", DateTime(timezone=True)),
     CheckConstraint("length(trim(name)) > 0", name="ck_contacts_name"),
     CheckConstraint(
@@ -68,6 +72,8 @@ deals = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("created_by", String),
     Column("updated_by", String),
+    Column("created_by_id", String),
+    Column("updated_by_id", String),
     Column("deleted_at", DateTime(timezone=True)),
     CheckConstraint("length(trim(name)) > 0", name="ck_deals_name"),
     CheckConstraint(
@@ -93,6 +99,8 @@ activities = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False),
     Column("created_by", String),
     Column("updated_by", String),
+    Column("created_by_id", String),
+    Column("updated_by_id", String),
     CheckConstraint("type IN ('note', 'call', 'email')", name="ck_activities_type"),
     CheckConstraint(
         "contact_id IS NOT NULL OR deal_id IS NOT NULL", name="ck_activities_link"

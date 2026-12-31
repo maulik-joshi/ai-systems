@@ -44,9 +44,17 @@ def _supabase_identity(token: str) -> UserIdentity:
     try:
         with urlopen(request, timeout=5) as response:
             payload = json.load(response)
-    except (HTTPError, URLError, TimeoutError) as error:
+    except HTTPError as error:
+        if error.code in (401, 403):
+            raise HTTPException(
+                status_code=401, detail="Invalid authentication token"
+            ) from error
         raise HTTPException(
-            status_code=401, detail="Invalid authentication token"
+            status_code=503, detail="Authentication service unavailable"
+        ) from error
+    except (URLError, TimeoutError) as error:
+        raise HTTPException(
+            status_code=503, detail="Authentication service unavailable"
         ) from error
     user_metadata = payload.get("user_metadata") or {}
     display_name = user_metadata.get("display_name") or user_metadata.get("name")

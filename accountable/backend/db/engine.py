@@ -15,7 +15,8 @@ def get_engine() -> Engine:
             from backend.config import database_path
 
             database_path().parent.mkdir(parents=True, exist_ok=True)
-        engine = create_engine(url, future=True)
+        connect_args = {"ssl_context": True} if url.startswith("postgresql+") else {}
+        engine = create_engine(url, future=True, connect_args=connect_args)
     return engine
 
 

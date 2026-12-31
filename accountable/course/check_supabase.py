@@ -13,6 +13,7 @@ and asks Supabase Auth for its settings. It changes nothing, and it never prints
 """
 
 import re
+from urllib.parse import unquote
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -88,6 +89,7 @@ def check_database_url(url: str) -> str | None:
     scheme, _, rest = url.partition("://")
     user_info, _, address = rest.rpartition("@")
     user, _, password = user_info.partition(":")
+    password = unquote(password)
     if scheme not in ("postgresql", "postgres") or not password:
         fix(
             f"DATABASE_URL doesn't look like postgresql://user:password@host:5432/postgres. {copy_again}"

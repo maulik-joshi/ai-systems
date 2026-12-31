@@ -3,6 +3,8 @@ from pathlib import Path
 
 
 def database_url() -> str:
+    if os.getenv("ACCOUNTABLE_TEST_AUTH") == "1":
+        return f"sqlite:///{database_path()}"
     configured = os.getenv("DATABASE_URL", "").strip()
     if configured:
         if configured.startswith("postgresql://"):

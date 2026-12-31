@@ -474,6 +474,7 @@ export function Dashboard() {
                   <i className="activity-mark" />
                   <div className="task-text">
                     <strong>{x.description}</strong>
+                    <Attribution record={x} />
                     <div className="task-org">
                       {x.overdue ? "Overdue" : "Upcoming"}
                     </div>
@@ -511,6 +512,7 @@ export function Dashboard() {
                   <i className="activity-mark" />
                   <div className="activity-text">
                     {x.description || `${x.prior_stage} to ${x.new_stage}`}
+                    {x.kind === "activity" && <Attribution record={x} />}
                   </div>
                 </div>
               ))
@@ -1162,7 +1164,7 @@ function ContactDetail() {
         </section>
         <section className="panel">
           <h2>Timeline</h2>
-          <Timeline entity="contact" id={Number(id)} />
+          <Timeline key={`contact-${id}`} entity="contact" id={Number(id)} />
         </section>
       </div>
     </>
@@ -1547,7 +1549,7 @@ function DealDetail() {
         </section>
         <section className="panel">
           <h2>Timeline</h2>
-          <Timeline entity="deal" id={Number(id)} />
+          <Timeline key={`deal-${id}`} entity="deal" id={Number(id)} />
         </section>
       </div>
     </>

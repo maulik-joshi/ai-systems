@@ -151,7 +151,16 @@ def now():
 
 
 def attribution(user: UserIdentity) -> dict[str, str]:
-    return {"created_by": user.label, "updated_by": user.label}
+    return {
+        "created_by": user.label,
+        "updated_by": user.label,
+        "created_by_id": user.user_id,
+        "updated_by_id": user.user_id,
+    }
+
+
+def editor_attribution(user: UserIdentity) -> dict[str, str]:
+    return {"updated_by": user.label, "updated_by_id": user.user_id}
 
 
 def visible_org_row(c, oid):
@@ -324,7 +333,7 @@ def organizations_update(
                 industry=body.industry,
                 notes=body.notes,
                 updated_at=now(),
-                updated_by=user.label,
+                **editor_attribution(user),
             )
         )
         return result_dict(
@@ -340,7 +349,7 @@ def organizations_delete(oid: int, user: UserIdentity = Depends(current_user)):
         c.execute(
             update(organizations)
             .where(organizations.c.id == oid)
-            .values(deleted_at=now(), updated_at=now(), updated_by=user.label)
+            .values(deleted_at=now(), updated_at=now(), **editor_attribution(user))
         )
         return {"deleted": True}
 
@@ -457,7 +466,7 @@ def contacts_update(
                 organization_id=body.organization_id,
                 status=body.status,
                 updated_at=now(),
-                updated_by=user.label,
+                **editor_attribution(user),
             )
         )
         return result_dict(c.execute(select(contacts).where(contacts.c.id == cid)))
@@ -471,7 +480,7 @@ def contacts_delete(cid: int, user: UserIdentity = Depends(current_user)):
         c.execute(
             update(contacts)
             .where(contacts.c.id == cid)
-            .values(deleted_at=now(), updated_at=now(), updated_by=user.label)
+            .values(deleted_at=now(), updated_at=now(), **editor_attribution(user))
         )
         return {"deleted": True}
 
@@ -615,7 +624,7 @@ def deals_update(
                 probability=probability,
                 expected_close_date=body.expected_close_date,
                 updated_at=now(),
-                updated_by=user.label,
+                **editor_attribution(user),
             )
         )
         rr = visible_deal_row(c, did)
@@ -630,7 +639,7 @@ def deals_delete(did: int, user: UserIdentity = Depends(current_user)):
         c.execute(
             update(deals)
             .where(deals.c.id == did)
-            .values(deleted_at=now(), updated_at=now(), updated_by=user.label)
+            .values(deleted_at=now(), updated_at=now(), **editor_attribution(user))
         )
         return {"deleted": True}
 
@@ -680,19 +689,14 @@ def pipeline_move(
             pos = min(body.position, len(ordered))
             ordered.insert(pos, dict(r))
             for i, x in enumerate(ordered):
-                c.execute(
-                    update(deals)
-                    .where(deals.c.id == x["id"])
-                    .values(position=i, updated_at=now(), updated_by=user.label)
-                )
+                values = {"position": i}
+                if x["id"] == did:
+                    values.update(editor_attribution(user))
+                c.execute(update(deals).where(deals.c.id == x["id"]).values(**values))
         else:
             remaining = [x for x in source if x["id"] != did]
             for i, x in enumerate(remaining):
-                c.execute(
-                    update(deals)
-                    .where(deals.c.id == x["id"])
-                    .values(position=i, updated_at=now(), updated_by=user.label)
-                )
+                c.execute(update(deals).where(deals.c.id == x["id"]).values(position=i))
             ordered = [x for x in destination if x["id"] != did]
             pos = min(body.position, len(ordered))
             ordered.insert(pos, dict(r))
@@ -701,7 +705,7 @@ def pipeline_move(
                 "probability": DEFAULTS[body.stage],
                 "position": pos,
                 "updated_at": now(),
-                "updated_by": user.label,
+                **editor_attribution(user),
             }
             if body.stage in ("Won", "Lost"):
                 vals["actual_close_date"] = date.today()
@@ -711,9 +715,7 @@ def pipeline_move(
             for i, x in enumerate(ordered):
                 if x["id"] != did:
                     c.execute(
-                        update(deals)
-                        .where(deals.c.id == x["id"])
-                        .values(position=i, updated_at=now(), updated_by=user.label)
+                        update(deals).where(deals.c.id == x["id"]).values(position=i)
                     )
             c.execute(
                 deal_stage_events.insert().values(
@@ -927,7 +929,7 @@ def activities_update(
                 deal_id=body.deal_id,
                 follow_up_date=body.follow_up_date,
                 updated_at=now(),
-                updated_by=user.label,
+                **editor_attribution(user),
             )
         )
         return result_dict(c.execute(select(activities).where(activities.c.id == aid)))
@@ -977,7 +979,7 @@ def activities_complete(aid: int, user: UserIdentity = Depends(current_user)):
             .values(
                 follow_up_done_at=now(),
                 updated_at=now(),
-                updated_by=user.label,
+                **editor_attribution(user),
             )
         )
         return result_dict(c.execute(select(activities).where(activities.c.id == aid)))

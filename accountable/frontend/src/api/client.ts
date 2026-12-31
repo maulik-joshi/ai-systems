@@ -46,7 +46,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 export const authTokenKey = AUTH_TOKEN_KEY;
 export const api = {
-  get: <T = unknown>(path: string) => request<T>(path),
+  get: <T = unknown>(path: string, options?: RequestInit) =>
+    request<T>(path, options),
   post: <T = unknown>(path: string, body: unknown) =>
     request<T>(path, { method: "POST", body: JSON.stringify(body) }),
   put: <T = unknown>(path: string, body: unknown) =>

@@ -4,6 +4,8 @@ def test_mutations_record_creator_and_last_editor(client):
     ).json()
     assert organization["created_by"] == "Test User"
     assert organization["updated_by"] == "Test User"
+    assert organization["created_by_id"] == "test-user"
+    assert organization["updated_by_id"] == "test-user"
 
     updated = client.put(
         f"/api/organizations/{organization['id']}",
@@ -41,3 +43,5 @@ def test_mutations_record_creator_and_last_editor(client):
     for record in (contact, deal, activity):
         assert record["created_by"] == "Test User"
         assert record["updated_by"] == "Test User"
+        assert record["created_by_id"] == "test-user"
+        assert record["updated_by_id"] == "test-user"
