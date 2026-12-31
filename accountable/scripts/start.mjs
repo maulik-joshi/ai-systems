@@ -46,7 +46,7 @@ const migrate = spawnSync(
     cwd: process.cwd(),
     env: { ...env, ACCOUNTABLE_TEST_AUTH: "0" },
     stdio: "inherit",
-    shell: process.platform === "win32",
+    shell: false,
   },
 );
 if (migrate.status !== 0) process.exit(migrate.status ?? 1);
