@@ -58,3 +58,4 @@
 - Fixed Important multi-user review findings: isolated local/test databases, added verified attribution IDs and Postgres TLS, corrected Render startup configuration, preserved refresh sessions, handled stale search and timeline state, fixed Unicode search and pipeline attribution, added dashboard attribution, and decoded Supabase database passwords.
 - Followed `docs/IMPROVE.md` for the multi-user review fixes: recorded per-finding proof and runtime coverage gaps in `docs/changes/multi-user/review.md`, found no repeated mistake requiring a new standing rule, and improved the harness guidance.
 - Fixed Windows production startup by launching the Python migration command without shell argument mangling; verified `npm start` completes migration and frontend build and serves FastAPI on port 8000.
+- Fixed Render startup binding by defaulting the production server host to `0.0.0.0` so external port scans can reach FastAPI.
