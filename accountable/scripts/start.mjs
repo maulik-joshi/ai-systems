@@ -66,7 +66,7 @@ const server = spawn(
     "uvicorn",
     "backend.main:app",
     "--host",
-    env.HOST || "0.0.0.0",
+    env.HOST || (env.PORT ? "0.0.0.0" : "127.0.0.1"),
     "--port",
     env.PORT || "8000",
   ],
